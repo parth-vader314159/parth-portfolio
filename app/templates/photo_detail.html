@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate with context %}
+{% block title %}{{ photo.title }} — {{ site.name }}{% endblock %}
+{% block description %}{{ photo.caption or (photo.category.label ~ ' photograph by Parth Sharma') }}{% endblock %}
+{% block og_image %}<meta property="og:image" content="{{ site.base_url }}{{ photo.full }}">{% endblock %}
+
+{% block content %}
+{# Shareable page behind every plate; the lightbox is the in-page shortcut. #}
+<div class="page-head">
+  <div>
+    <span class="pp-kick">
+      <a href="{{ url_for('archive') }}?category={{ photo.category.value }}" style="color:inherit">{{ photo.category.label }}</a>
+      {% if photo.location %} — {{ photo.location }}{% endif %}
+    </span>
+    <h1 class="display-md">{{ photo.title }}</h1>
+  </div>
+</div>
+
+<div class="pp-plate" style="background:{{ photo.placeholder_color }};max-height:78vh;margin:0 var(--pad)">
+  <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="100vw"
+       width="{{ photo.width }}" height="{{ photo.height }}"
+       alt="{{ photo.caption or photo.title }}"
+       style="object-fit:contain;max-height:78vh" fetchpriority="high" decoding="async">
+</div>
+
+{% if photo.caption %}
+<div style="padding:26px var(--pad) 0">
+  <p style="font-size:16px;line-height:28px;margin:0;color:var(--ink-82);max-width:60ch">{{ photo.caption }}</p>
+</div>
+{% endif %}
+
+<div class="archive-foot" style="border-top:0">
+  {% if series %}
+    <a class="btn btn-ghost" href="{{ url_for('series_detail', slug=series.slug) }}">From “{{ series.title }}”</a>
+  {% endif %}
+  <a class="btn btn-ghost" href="{{ url_for('archive') }}" style="margin-left:auto">← Back to the archive</a>
+</div>
+
+{% if related %}
+<div class="index-head"><span class="pp-kick">More {{ photo.category.label|lower }}</span></div>
+<div class="series-plates">
+  {% for other in related %}{{ plate(other, sizes="(max-width:640px) 50vw, 33vw", classes="reveal") }}{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

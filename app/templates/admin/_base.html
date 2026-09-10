@@ -1,0 +1,38 @@
+{# Admin shell. Uses the public design system verbatim — no second look. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Admin — {{ site.name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', path='css/ds.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/site.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
+<link rel="icon" href="{{ url_for('static', path='img/favicon.svg') }}" type="image/svg+xml">
+</head>
+<body data-page="admin">
+<div class="shell">
+  <nav class="nav" aria-label="Admin">
+    <a class="nav-brand" href="{{ url_for('admin_home') }}" style="color:inherit;letter-spacing:.14em">PARTH SHARMA<span style="color:var(--slate)"> / ADMIN</span></a>
+    <div class="nav-links">
+      <a href="{{ url_for('admin_home') }}" {% if section == 'dashboard' %}aria-current="page"{% endif %}>Overview</a>
+      <a href="{{ url_for('admin_photos') }}" {% if section == 'photos' %}aria-current="page"{% endif %}>Photographs</a>
+      <a href="{{ url_for('admin_series') }}" {% if section == 'series' %}aria-current="page"{% endif %}>Series</a>
+      <a href="{{ url_for('admin_inquiries') }}" {% if section == 'inquiries' %}aria-current="page"{% endif %}>Enquiries</a>
+      <a href="{{ url_for('home') }}" target="_blank" rel="noopener">View site ↗</a>
+      <form method="post" action="{{ url_for('admin_logout') }}" style="display:inline">
+        <button type="submit" class="btn btn-ghost">Sign out</button>
+      </form>
+    </div>
+  </nav>
+
+  <main class="admin-main">
+    {% if notice %}<div class="form-note form-note--ok" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="form-note form-note--err" role="alert">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script src="{{ url_for('static', path='js/admin.js') }}" defer></script>
+</body>
+</html>

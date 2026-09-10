@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Contact — {{ site.name }}{% endblock %}
+{% block description %}Commission a shoot — automotive, wildlife, portrait or something else. Replies within two days.{% endblock %}
+
+{% block content %}
+{# ── Contact — artboard 2f ───────────────────────────────────────────────── #}
+<div class="contact-grid">
+  <div>
+    <span class="pp-kick">Contact</span>
+    <h1 class="display-md">Tell me what needs shooting.</h1>
+    <p class="lede">Car, animal, event or face — dates and rough budget help. I reply within two days.</p>
+
+    <div class="contact-details">
+      <div class="contact-row"><span class="pp-kick pp-kick--dim">Email</span><b><a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></b></div>
+      <div class="contact-row"><span class="pp-kick pp-kick--dim">Phone</span><b class="pp-num"><a href="tel:{{ site.contact_phone|replace(' ', '') }}">{{ site.contact_phone }}</a></b></div>
+      <div class="contact-row"><span class="pp-kick pp-kick--dim">Instagram</span><b><a href="https://instagram.com/{{ site.contact_instagram|replace('@','') }}" rel="me noopener" target="_blank">{{ site.contact_instagram }}</a></b></div>
+      <div class="contact-row"><span class="pp-kick pp-kick--dim">Studio</span><b>{{ site.contact_studio }}</b></div>
+    </div>
+
+    {% if site.bookings_open %}
+      <span class="tag tag-outline status-tag"><i></i>Bookings open</span>
+    {% else %}
+      <span class="tag tag-outline status-tag status-tag--closed"><i></i>Bookings closed</span>
+    {% endif %}
+  </div>
+
+  <form class="contact-form" id="inquiry-form" method="post" action="{{ url_for('contact_submit') }}" novalidate>
+    {% if sent %}
+      <div class="form-note form-note--ok span-2" role="status">
+        <b>Brief received.</b> I'll reply to {{ sent_email }} within two days.
+      </div>
+    {% endif %}
+    <div class="form-note form-note--err span-2" id="form-error" role="alert" {% if not form_error %}hidden{% endif %}>
+      {{ form_error or '' }}
+    </div>
+
+    <div class="field">
+      <label for="name">Name</label>
+      <input class="input" id="name" name="name" type="text" placeholder="Your name"
+             value="{{ values.name or '' }}" required minlength="2" maxlength="120"
+             autocomplete="name" {% if errors.name %}aria-invalid="true" aria-describedby="name-err"{% endif %}>
+      <span class="field-error" id="name-err" {% if not errors.name %}hidden{% endif %}>{{ errors.name or '' }}</span>
+    </div>
+
+    <div class="field">
+      <label for="email">Email</label>
+      <input class="input" id="email" name="email" type="email" placeholder="you@email.com"
+             value="{{ values.email or '' }}" required maxlength="254"
+             autocomplete="email" {% if errors.email %}aria-invalid="true" aria-describedby="email-err"{% endif %}>
+      <span class="field-error" id="email-err" {% if not errors.email %}hidden{% endif %}>{{ errors.email or '' }}</span>
+    </div>
+
+    <div class="field span-2">
+      <label id="shoot-label">Type of shoot</label>
+      {# Buttons mirror the canvas; the hidden input is what actually posts. #}
+      <div class="seg" role="radiogroup" aria-labelledby="shoot-label" id="shoot-type">
+        {% for st in shoot_types %}
+        <button type="button" class="seg-opt" role="radio"
+                data-value="{{ st.value }}"
+                aria-checked="{{ 'true' if values.shoot_type == st.value else 'false' }}"
+                aria-pressed="{{ 'true' if values.shoot_type == st.value else 'false' }}"
+                tabindex="{{ '0' if values.shoot_type == st.value else '-1' }}">{{ st.label }}</button>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="shoot_type" id="shoot-type-value" value="{{ values.shoot_type }}">
+    </div>
+
+    <div class="field span-2">
+      <label for="brief">The brief</label>
+      <textarea class="input" id="brief" name="brief" rows="6" required minlength="10" maxlength="5000"
+                placeholder="What, where, when — and what it's for."
+                {% if errors.brief %}aria-invalid="true" aria-describedby="brief-err"{% endif %}>{{ values.brief or '' }}</textarea>
+      <span class="field-error" id="brief-err" {% if not errors.brief %}hidden{% endif %}>{{ errors.brief or '' }}</span>
+    </div>
+
+    {# Honeypot: hidden from people, tempting to bots. #}
+    <div class="hp" aria-hidden="true">
+      <label for="website">Website</label>
+      <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" id="submit-btn">Send the brief</button>
+      <span class="note">Or just email me — I read everything.</span>
+    </div>
+  </form>
+</div>
+
+<footer class="footer-band">
+  <h2>Nothing stands still. Neither do I.</h2>
+  <div class="footer-meta">
+    <span>© {{ current_year }} Parth Sharma</span>
+    <span>Patiala, Punjab</span>
+    <a class="last" href="https://instagram.com/{{ site.contact_instagram|replace('@','') }}" rel="me noopener" target="_blank">{{ site.contact_instagram }}</a>
+  </div>
+</footer>
+{% endblock %}

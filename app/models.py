@@ -1,0 +1,213 @@
+"""ORM models.
+
+The schema mirrors what the design actually shows: a set of series (the
+"Bodies of work" contents table), photographs that belong to a category and
+optionally to a series, and commission enquiries submitted from Contact.
+"""
+from __future__ import annotations
+
+import enum
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Category(str, enum.Enum):
+    """The four bodies of work in the design, plus commissioned portraits."""
+
+    automobile = "automobile"
+    wildlife = "wildlife"
+    street = "street"
+    abstract = "abstract"
+    portrait = "portrait"
+
+    @property
+    def label(self) -> str:
+        return _CATEGORY_LABELS[self]
+
+    @property
+    def short_label(self) -> str:
+        """Abbreviated form used by the mobile filter bar in artboard 2g."""
+        return _CATEGORY_SHORT[self]
+
+
+_CATEGORY_LABELS = {
+    Category.automobile: "Automobile",
+    Category.wildlife: "Wildlife",
+    Category.street: "Street",
+    Category.abstract: "Abstract",
+    Category.portrait: "Portrait",
+}
+
+_CATEGORY_SHORT = {
+    Category.automobile: "Auto",
+    Category.wildlife: "Wild",
+    Category.street: "Street",
+    Category.abstract: "Abs",
+    Category.portrait: "Portrait",
+}
+
+
+class ShootType(str, enum.Enum):
+    """Options offered by the "Type of shoot" segmented control on Contact."""
+
+    automotive = "automotive"
+    wildlife = "wildlife"
+    portrait = "portrait"
+    other = "other"
+
+    @property
+    def label(self) -> str:
+        return self.value.capitalize()
+
+
+class InquiryStatus(str, enum.Enum):
+    new = "new"
+    read = "read"
+    replied = "replied"
+    archived = "archived"
+
+
+class Series(Base):
+    __tablename__ = "series"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[Category] = mapped_column(
+        Enum(Category, native_enum=False, length=20), index=True
+    )
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    # The one-line note under the series heading in artboard 2d.
+    summary: Mapped[str | None] = mapped_column(Text, default=None)
+    # Free-text label overriding the category chip, e.g. "Portrait · commissioned".
+    category_note: Mapped[str | None] = mapped_column(String(80), default=None)
+    position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    photos: Mapped[list[Photo]] = relationship(
+        back_populates="series",
+        order_by="Photo.position",
+        cascade="save-update, merge",
+    )
+
+    @property
+    def photo_count(self) -> int:
+        return sum(1 for p in self.photos if p.is_published)
+
+    @property
+    def cover(self) -> Photo | None:
+        published = [p for p in self.photos if p.is_published]
+        return published[0] if published else None
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<Series {self.slug!r}>"
+
+
+class Photo(Base):
+    __tablename__ = "photos"
+    __table_args__ = (
+        Index("ix_photos_category_published", "category", "is_published"),
+        Index("ix_photos_feed", "is_published", "captured_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(140), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[Category] = mapped_column(
+        Enum(Category, native_enum=False, length=20), index=True
+    )
+    series_id: Mapped[int | None] = mapped_column(
+        ForeignKey("series.id", ondelete="SET NULL"), default=None, index=True
+    )
+    caption: Mapped[str | None] = mapped_column(Text, default=None)
+    location: Mapped[str | None] = mapped_column(String(160), default=None)
+
+    # Stored media. `filename` keys both the original and its derivatives.
+    filename: Mapped[str] = mapped_column(String(255))
+    width: Mapped[int] = mapped_column(Integer, default=0)
+    height: Mapped[int] = mapped_column(Integer, default=0)
+    # Average colour, used as the plate background before the image decodes.
+    placeholder_color: Mapped[str] = mapped_column(String(9), default="#111111")
+
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    is_featured: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    captured_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    series: Mapped[Series | None] = relationship(back_populates="photos")
+
+    @property
+    def aspect_ratio(self) -> float:
+        return (self.width / self.height) if self.width and self.height else 1.5
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<Photo {self.slug!r}>"
+
+
+class Inquiry(Base):
+    __tablename__ = "inquiries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    shoot_type: Mapped[ShootType] = mapped_column(
+        Enum(ShootType, native_enum=False, length=20), index=True
+    )
+    brief: Mapped[str] = mapped_column(Text)
+    status: Mapped[InquiryStatus] = mapped_column(
+        Enum(InquiryStatus, native_enum=False, length=20),
+        default=InquiryStatus.new,
+        index=True,
+    )
+    source_ip: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<Inquiry {self.email!r} {self.status.value}>"
+
+
+class AdminUser(Base):
+    __tablename__ = "admin_users"
+    __table_args__ = (UniqueConstraint("email", name="uq_admin_users_email"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<AdminUser {self.email!r}>"

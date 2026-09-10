@@ -1,0 +1,61 @@
+{% extends "admin/_base.html" %}
+{% block title %}Overview — Admin{% endblock %}
+
+{% block content %}
+<div class="admin-head">
+  <div>
+    <span class="pp-kick">Signed in as {{ admin.email }}</span>
+    <h1 class="display-md" style="font-size:38px">Overview</h1>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('admin_photos') }}" style="margin-left:auto">Add a photograph</a>
+</div>
+
+<div class="stats" style="border-top:2px solid var(--color-divider)">
+  <div class="stat"><span class="stat-num pp-num">{{ published }}</span><span class="pp-kick pp-kick--dim">Published</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ drafts }}</span><span class="pp-kick pp-kick--dim">Drafts</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ series_count }}</span><span class="pp-kick pp-kick--dim">Series</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ new_inquiries }}</span><span class="pp-kick pp-kick--dim">New enquiries</span></div>
+</div>
+
+<section class="admin-section">
+  <div class="admin-section-head">
+    <h2 style="font-size:22px;margin:0">Latest enquiries</h2>
+    <a class="btn btn-ghost" href="{{ url_for('admin_inquiries') }}" style="margin-left:auto">All enquiries →</a>
+  </div>
+
+  {% if latest %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Received</th><th>Name</th><th>Email</th><th>Type</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for i in latest %}
+        <tr>
+          <td class="pp-num">{{ i.created_at.strftime('%d %b %Y') }}</td>
+          <td><b>{{ i.name }}</b></td>
+          <td><a href="mailto:{{ i.email }}">{{ i.email }}</a></td>
+          <td>{{ i.shoot_type.label }}</td>
+          <td><span class="pill pill--{{ i.status.value }}">{{ i.status.value }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-note">No enquiries yet. They'll land here when someone sends a brief from the contact page.</p>
+  {% endif %}
+</section>
+
+<section class="admin-section">
+  <div class="admin-section-head">
+    <h2 style="font-size:22px;margin:0">What the public site shows</h2>
+  </div>
+  <p class="empty-note">
+    The About page reports <b class="pp-num">{{ stats.frames_online }}</b> frames online,
+    <b class="pp-num">{{ stats.ongoing_series }}</b> ongoing series and
+    <b class="pp-num">{{ stats.commissions }}</b> commissions.
+    Commissions counts enquiries you've marked <b>replied</b>.
+  </p>
+</section>
+{% endblock %}

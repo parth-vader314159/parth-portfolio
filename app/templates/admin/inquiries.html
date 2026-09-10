@@ -1,0 +1,71 @@
+{% extends "admin/_base.html" %}
+{% block title %}Enquiries — Admin{% endblock %}
+
+{% block content %}
+<div class="admin-head">
+  <div>
+    <span class="pp-kick pp-num">{{ counts['all'] }} total</span>
+    <h1 class="display-md" style="font-size:38px">Enquiries</h1>
+  </div>
+</div>
+
+<section class="admin-section">
+  <div class="seg filter-bar" role="group" aria-label="Filter by status">
+    <a class="seg-opt" href="{{ url_for('admin_inquiries') }}"
+       aria-pressed="{{ 'true' if not active_status else 'false' }}">All {{ counts['all'] }}</a>
+    {% for s in statuses %}
+    <a class="seg-opt" href="{{ url_for('admin_inquiries') }}?status_filter={{ s.value }}"
+       aria-pressed="{{ 'true' if active_status == s else 'false' }}">{{ s.value }} {{ counts[s.value] }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if inquiries %}
+<section class="admin-section">
+  <div class="admin-rows">
+    {% for i in inquiries %}
+    <details class="admin-row" {% if i.status.value == 'new' %}open{% endif %}>
+      <summary>
+        <span class="admin-row-main">
+          <b>{{ i.name }} — {{ i.shoot_type.label }}</b>
+          <span class="pp-kick pp-kick--dim pp-num">
+            {{ i.created_at.strftime('%d %b %Y, %H:%M') }} · {{ i.email }}
+          </span>
+        </span>
+        <span class="admin-row-flags">
+          <span class="pill pill--{{ i.status.value }}">{{ i.status.value }}</span>
+        </span>
+        <span class="admin-row-chev" aria-hidden="true">Open</span>
+      </summary>
+
+      <blockquote class="brief">{{ i.brief }}</blockquote>
+
+      <div class="admin-row-actions">
+        <a class="btn btn-primary"
+           href="mailto:{{ i.email }}?subject=Re:%20your%20{{ i.shoot_type.value }}%20shoot">Reply by email</a>
+
+        {% for s in statuses %}
+          {% if s != i.status %}
+          <form method="post" action="{{ url_for('admin_inquiry_status', inquiry_id=i.id) }}" style="display:inline">
+            <input type="hidden" name="new_status" value="{{ s.value }}">
+            <button type="submit" class="btn btn-ghost">Mark {{ s.value }}</button>
+          </form>
+          {% endif %}
+        {% endfor %}
+
+        <form method="post" action="{{ url_for('admin_inquiry_delete', inquiry_id=i.id) }}"
+              data-confirm="Delete the enquiry from {{ i.name }}? This cannot be undone."
+              style="margin-left:auto">
+          <button type="submit" class="btn btn-ghost btn-danger">Delete</button>
+        </form>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="empty-note">
+  {% if active_status %}No enquiries with that status.{% else %}No enquiries yet.{% endif %}
+</p>
+{% endif %}
+{% endblock %}

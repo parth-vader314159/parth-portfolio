@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate, thumb with context %}
+{% block title %}{{ site.name }} — automobile, wildlife, street, abstract{% endblock %}
+
+{% block content %}
+{# ── Opening frame — artboard 2a ─────────────────────────────────────────── #}
+<div class="hero pp-plate pp-wipe">
+  {% if hero %}
+    <img src="{{ hero.src }}" srcset="{{ hero.srcset }}" sizes="100vw"
+         width="{{ hero.width }}" height="{{ hero.height }}"
+         alt="{{ hero.caption or hero.title }}" fetchpriority="high" decoding="async">
+  {% endif %}
+  {% if site.bookings_open %}
+    <span class="hero-badge"><i></i>New</span>
+  {% endif %}
+  <div class="hero-caption">
+    <span class="pp-kick">Patiala, India — automobile · wildlife · street · abstract</span>
+    <h1 class="hero-title display pp-rise">I shoot things that don't hold still.</h1>
+  </div>
+</div>
+
+<div class="home-intro">
+  <p>Motorsport paddocks, jungle hides, and a walk around my house. Commissions for teams,
+     magazines and people who want their own face taken seriously. Full colour, always.</p>
+  <div class="home-intro-actions">
+    <a class="btn btn-ghost" href="{{ url_for('archive') }}">See the archive</a>
+    <a class="btn btn-primary" href="{{ url_for('contact') }}">Book a shoot</a>
+  </div>
+</div>
+
+<hr class="hr" style="margin:0 var(--pad)">
+
+{# ── Work index ──────────────────────────────────────────────────────────── #}
+<div class="index-head">
+  <span class="pp-kick">{{ series_count|spell_count }} bodies of work</span>
+  <span class="pp-kick pp-num pp-kick--dim">{{ stats.frames_online }} frame{{ '' if stats.frames_online == 1 else 's' }} online</span>
+</div>
+
+{% if featured %}
+<div class="work-index">
+  {% for photo in featured %}
+  <figure class="work-item reveal">
+    {{ plate(photo, sizes="(max-width:900px) 100vw, 40vw", placeholder=photo.category.label) }}
+    <figcaption class="plate-caption">
+      <span class="idx pp-num">{{ '%02d'|format(loop.index) }}</span>
+      <span class="name">{{ photo.title }}</span>
+      <span class="meta pp-num">{{ photo.category.label }}{% if category_counts[photo.category.value] %} · {{ category_counts[photo.category.value] }}{% endif %}</span>
+    </figcaption>
+  </figure>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ── Bodies of work index — the hover list from artboard 2b ──────────────── #}
+{% if series_list %}
+<div style="padding:0 var(--pad) 44px">
+  <div class="series-links">
+    {% for s in series_list %}
+    <a href="{{ url_for('series_detail', slug=s.slug) }}">
+      <span class="idx pp-num">{{ '%02d'|format(loop.index) }}</span>
+      <span class="name">{{ s.title }}</span>
+      <span class="count pp-num">{{ s.photo_count }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# ── Recent strip — artboard 2b foot ─────────────────────────────────────── #}
+{% if recent %}
+<div class="recent-strip">
+  <span class="pp-kick">Recent</span>
+  {% for photo in recent %}{{ thumb(photo) }}{% endfor %}
+  <a class="btn btn-ghost" href="{{ url_for('archive') }}">Open archive →</a>
+</div>
+{% endif %}
+
+{# ── Navy close ──────────────────────────────────────────────────────────── #}
+<div class="cta-band">
+  <h2>Got a car, an animal, or a face worth a frame?</h2>
+  <a class="btn btn-ghost" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{# Photographic plate. One definition, used by every grid in the design. #}
+{% macro plate(photo, sizes="100vw", classes="", eager=false, placeholder="") -%}
+  {%- if photo -%}
+  <a class="pp-plate {{ classes }}" href="{{ url_for('photo_detail', slug=photo.slug) }}"
+     data-lightbox
+     data-slug="{{ photo.slug }}"
+     data-full="{{ photo.full }}"
+     data-title="{{ photo.title }}"
+     data-caption="{{ photo.caption or '' }}"
+     data-meta="{{ photo.category.label }}{% if photo.location %} · {{ photo.location }}{% endif %}"
+     style="background:{{ photo.placeholder_color }}"
+     aria-label="Open “{{ photo.title }}”">
+    <img src="{{ photo.src }}"
+         srcset="{{ photo.srcset }}"
+         sizes="{{ sizes }}"
+         width="{{ photo.width }}" height="{{ photo.height }}"
+         alt="{{ photo.caption or photo.title }}"
+         loading="{{ 'eager' if eager else 'lazy' }}"
+         decoding="async"
+         {% if eager %}fetchpriority="high"{% endif %}>
+  </a>
+  {%- else -%}
+  <div class="pp-plate pp-plate--empty {{ classes }}">{{ placeholder }}</div>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Non-interactive plate: thumbnails inside a row that is itself a link. #}
+{% macro thumb(photo, placeholder="") -%}
+  {%- if photo -%}
+  <span class="pp-plate" style="background:{{ photo.placeholder_color }}">
+    <img src="{{ photo.src if photo.width < 400 else photo.srcset.split(',')[0].strip().split(' ')[0] }}"
+         width="{{ photo.width }}" height="{{ photo.height }}"
+         alt="" loading="lazy" decoding="async" aria-hidden="true">
+  </span>
+  {%- else -%}
+  <span class="pp-plate pp-plate--empty">{{ placeholder }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Segmented filter control (.seg), used by Archive and by the contact form. #}
+{% macro seg_link(label, href, active) -%}
+  <a class="seg-opt" href="{{ href }}" {% if active %}aria-pressed="true" aria-current="true"{% else %}aria-pressed="false"{% endif %}>{{ label }}</a>
+{%- endmacro %}

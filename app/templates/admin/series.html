@@ -1,0 +1,127 @@
+{% extends "admin/_base.html" %}
+{% block title %}Series — Admin{% endblock %}
+
+{% block content %}
+<div class="admin-head">
+  <div>
+    <span class="pp-kick pp-num">{{ series_list|length }} series</span>
+    <h1 class="display-md" style="font-size:38px">Series</h1>
+  </div>
+</div>
+
+<section class="admin-section">
+  <div class="admin-section-head"><h2 style="font-size:22px;margin:0">Add a series</h2></div>
+
+  <form class="admin-form" method="post" action="{{ url_for('admin_series_create') }}">
+    <div class="field">
+      <label for="title">Title</label>
+      <input class="input" id="title" name="title" type="text" required maxlength="200"
+             placeholder="Adalat Bazaar, 6am">
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select class="input" id="category" name="category" required>
+        {% for c in categories %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="year">Year</label>
+      <input class="input pp-num" id="year" name="year" type="number" required
+             min="1900" max="2200" value="{{ current_year }}">
+    </div>
+    <div class="field">
+      <label for="category_note">Category label override</label>
+      <input class="input" id="category_note" name="category_note" type="text" maxlength="80"
+             placeholder="Portrait · commissioned">
+      <span class="hint">Optional. Replaces the category chip in the contents table.</span>
+    </div>
+    <div class="field span-2">
+      <label for="summary">Summary</label>
+      <textarea class="input" id="summary" name="summary" rows="2" maxlength="2000"
+                placeholder="The hour the market belongs to the people who set it up."></textarea>
+    </div>
+    <div class="checks span-2">
+      <label class="check"><input type="checkbox" name="is_published" value="1" checked> Published</label>
+    </div>
+    <div class="span-2"><button type="submit" class="btn btn-primary">Create series</button></div>
+  </form>
+</section>
+
+{% if series_list %}
+<section class="admin-section">
+  <div class="admin-rows">
+    {% for s in series_list %}
+    <details class="admin-row">
+      <summary>
+        <span class="admin-thumb">
+          {% if s.cover %}
+            <img src="/media/derived/{{ s.cover.filename }}-320.webp" alt="" loading="lazy" decoding="async">
+          {% endif %}
+        </span>
+        <span class="admin-row-main">
+          <b>{{ s.title }}</b>
+          <span class="pp-kick pp-kick--dim">
+            {{ s.category_note or s.category.label }} · {{ s.year }} · {{ s.photo_count }} frame{{ '' if s.photo_count == 1 else 's' }}
+          </span>
+        </span>
+        <span class="admin-row-flags">
+          <span class="pill pill--{{ 'published' if s.is_published else 'draft' }}">
+            {{ 'published' if s.is_published else 'draft' }}
+          </span>
+        </span>
+        <span class="admin-row-chev" aria-hidden="true">Edit</span>
+      </summary>
+
+      <form class="admin-form" method="post" action="{{ url_for('admin_series_update', series_id=s.id) }}">
+        <div class="field">
+          <label for="s-title-{{ s.id }}">Title</label>
+          <input class="input" id="s-title-{{ s.id }}" name="title" type="text" value="{{ s.title }}" required maxlength="200">
+        </div>
+        <div class="field">
+          <label for="s-category-{{ s.id }}">Category</label>
+          <select class="input" id="s-category-{{ s.id }}" name="category" required>
+            {% for c in categories %}
+            <option value="{{ c.value }}" {% if s.category == c %}selected{% endif %}>{{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="s-year-{{ s.id }}">Year</label>
+          <input class="input pp-num" id="s-year-{{ s.id }}" name="year" type="number" value="{{ s.year }}" required min="1900" max="2200">
+        </div>
+        <div class="field">
+          <label for="s-note-{{ s.id }}">Category label override</label>
+          <input class="input" id="s-note-{{ s.id }}" name="category_note" type="text" value="{{ s.category_note or '' }}" maxlength="80">
+        </div>
+        <div class="field span-2">
+          <label for="s-summary-{{ s.id }}">Summary</label>
+          <textarea class="input" id="s-summary-{{ s.id }}" name="summary" rows="2" maxlength="2000">{{ s.summary or '' }}</textarea>
+        </div>
+        <div class="field">
+          <label for="s-position-{{ s.id }}">Order</label>
+          <input class="input pp-num" id="s-position-{{ s.id }}" name="position" type="number" value="{{ s.position }}">
+        </div>
+        <div class="field">
+          <label>Public page</label>
+          <span class="hint"><a href="/series/{{ s.slug }}" target="_blank" rel="noopener">/series/{{ s.slug }} ↗</a></span>
+        </div>
+        <div class="checks span-2">
+          <label class="check"><input type="checkbox" name="is_published" value="1" {% if s.is_published %}checked{% endif %}> Published</label>
+        </div>
+        <div class="span-2 admin-row-actions">
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+
+      <form method="post" action="{{ url_for('admin_series_delete', series_id=s.id) }}"
+            data-confirm="Delete the series “{{ s.title }}”? Its {{ s.photo_count }} frame(s) will be kept and unassigned.">
+        <button type="submit" class="btn btn-ghost btn-danger">Delete series</button>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="empty-note">No series yet — create the first one above.</p>
+{% endif %}
+{% endblock %}

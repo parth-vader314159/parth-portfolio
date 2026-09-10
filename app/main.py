@@ -1,0 +1,155 @@
+"""Application entry point."""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.config import BASE_DIR, settings
+from app.deps import base_context, templates
+from app.routers import admin, api, auth, pages
+
+logging.basicConfig(
+    level=logging.DEBUG if settings.debug else logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logger.info("Starting %s (%s)", settings.app_name, settings.environment)
+    yield
+    logger.info("Shutting down")
+
+
+app = FastAPI(
+    title=settings.app_name,
+    description="Portfolio site and commission enquiries.",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/api/docs" if not settings.is_production else None,
+    redoc_url=None,
+    openapi_url="/api/openapi.json" if not settings.is_production else None,
+)
+
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.mount("/media", StaticFiles(directory=str(settings.media_dir)), name="media")
+
+app.include_router(pages.router)
+app.include_router(api.router)
+app.include_router(auth.router)
+app.include_router(admin.router)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response: Response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    # Fonts come from Google; everything else is same-origin. No inline JS is
+    # used, but the templates do carry a handful of inline style attributes.
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "img-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "script-src 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'self'; "
+        "base-uri 'self'",
+    )
+    if settings.is_production:
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    return response
+
+
+def _wants_json(request: Request) -> bool:
+    if request.url.path.startswith("/api"):
+        return True
+    return "application/json" in request.headers.get("accept", "")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    # require_admin_page signals a redirect by raising 303 with a Location.
+    if exc.status_code == 303 and exc.headers and "Location" in exc.headers:
+        return RedirectResponse(exc.headers["Location"], status_code=303)
+
+    if _wants_json(request):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    heading, message = _error_copy(exc.status_code, str(exc.detail))
+    return templates.TemplateResponse(
+        request,
+        "error.html",
+        base_context(
+            request, "error", status=exc.status_code, heading=heading, message=message
+        ),
+        status_code=exc.status_code,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    if _wants_json(request):
+        return JSONResponse({"detail": exc.errors()}, status_code=422)
+    return templates.TemplateResponse(
+        request,
+        "error.html",
+        base_context(
+            request,
+            "error",
+            status=422,
+            heading="That request didn't make sense",
+            message="Something in the form or the link was malformed. Try again from the page it came from.",
+        ),
+        status_code=422,
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s", request.url.path)
+    if _wants_json(request):
+        return JSONResponse({"detail": "Internal server error"}, status_code=500)
+    return templates.TemplateResponse(
+        request,
+        "error.html",
+        base_context(
+            request,
+            "error",
+            status=500,
+            heading="Something broke on my end",
+            message="That's mine to fix, not yours. Try again in a moment.",
+        ),
+        status_code=500,
+    )
+
+
+def _error_copy(status_code: int, detail: str) -> tuple[str, str]:
+    if status_code == 404:
+        return (
+            "That frame isn't here",
+            "The page or photograph you're after has moved or never existed. "
+            "The archive is the best place to pick the trail back up.",
+        )
+    if status_code == 403:
+        return ("Not yours to open", "You don't have access to that page.")
+    if status_code == 429:
+        return ("Slow down a moment", detail or "Too many requests. Try again shortly.")
+    return ("Something went wrong", detail or "An unexpected error occurred.")
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz() -> dict:
+    return {"status": "ok"}

@@ -1,0 +1,98 @@
+"""Shared FastAPI dependencies: templates, the current admin, rate limiting."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import BASE_DIR, settings
+from app.db import get_db
+from app.models import AdminUser
+from app.security import COOKIE_NAME, decode_access_token
+
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+_NUMBER_WORDS = {
+    0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five",
+    6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten",
+}
+
+
+def _spell_count(value: int) -> str:
+    """"Four bodies of work" reads better than "4" in the kicker (artboard 2a)."""
+    return _NUMBER_WORDS.get(value, str(value))
+
+
+templates.env.filters["spell_count"] = _spell_count
+
+
+class SiteContext:
+    """Values the templates read as `site`."""
+
+    def __init__(self) -> None:
+        self.name = settings.app_name
+        self.base_url = settings.base_url.rstrip("/")
+        self.contact_email = settings.contact_email
+        self.contact_phone = settings.contact_phone
+        self.contact_instagram = settings.contact_instagram
+        self.contact_studio = settings.contact_studio
+        self.bookings_open = settings.bookings_open
+
+
+site_context = SiteContext()
+
+
+def base_context(request: Request, page: str, **extra) -> dict:
+    ctx = {
+        "request": request,
+        "page": page,
+        "site": site_context,
+        "current_year": datetime.now(timezone.utc).year,
+    }
+    ctx.update(extra)
+    return ctx
+
+
+# --------------------------------------------------------------------------
+# Admin authentication
+# --------------------------------------------------------------------------
+
+
+def get_current_admin(
+    request: Request, db: Session = Depends(get_db)
+) -> AdminUser | None:
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    user_id = decode_access_token(token)
+    if user_id is None:
+        return None
+    user = db.get(AdminUser, user_id)
+    if user is None or not user.is_active:
+        return None
+    return user
+
+
+def require_admin(admin: AdminUser | None = Depends(get_current_admin)) -> AdminUser:
+    """API guard — returns 401 rather than redirecting."""
+    if admin is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in to continue."
+        )
+    return admin
+
+
+def require_admin_page(request: Request, db: Session = Depends(get_db)) -> AdminUser:
+    """Page guard — bounces to the sign-in screen, preserving the target."""
+    admin = get_current_admin(request, db)
+    if admin is None:
+        nxt = request.url.path
+        raise HTTPException(
+            status_code=status.HTTP_303_SEE_OTHER,
+            detail="redirect",
+            headers={"Location": f"/admin/login?next={nxt}"},
+        )
+    return admin

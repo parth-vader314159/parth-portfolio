@@ -1,0 +1,18 @@
+{# Opened by any [data-lightbox] plate. Native <dialog> so Esc and the
+   top layer come for free; site.js fills it and handles ←/→. #}
+<dialog class="lightbox" id="lightbox" aria-label="Photograph">
+  <div class="lightbox-bar">
+    <span class="pp-kick" id="lightbox-meta"></span>
+    <button type="button" class="btn btn-ghost" data-lightbox-close aria-label="Close">Close ✕</button>
+  </div>
+  <div class="lightbox-stage">
+    <button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="Previous photograph">←</button>
+    <img id="lightbox-img" alt="">
+    <button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="Next photograph">→</button>
+  </div>
+  <div class="lightbox-foot">
+    <span style="font-weight:800;font-size:16px" id="lightbox-title"></span>
+    <span class="spacer"></span>
+    <span class="pp-kick pp-num" id="lightbox-count"></span>
+  </div>
+</dialog>

@@ -1,0 +1,17 @@
+<nav class="nav" aria-label="Primary">
+  <a class="nav-brand" href="{{ url_for('home') }}" style="color:inherit">PARTH SHARMA</a>
+
+  <button type="button" class="nav-burger" id="nav-burger"
+          aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+    <span></span>
+  </button>
+
+  <div class="nav-links" id="nav-links">
+    <a href="{{ url_for('home') }}" {% if page == 'index' %}aria-current="page"{% endif %}>Index</a>
+    <a href="{{ url_for('archive') }}" {% if page == 'archive' %}aria-current="page"{% endif %}>Archive</a>
+    <a href="{{ url_for('series_index') }}" {% if page == 'series' %}aria-current="page"{% endif %}>Series</a>
+    <a href="{{ url_for('about') }}" {% if page == 'about' %}aria-current="page"{% endif %}>About</a>
+    <a href="{{ url_for('contact') }}" {% if page == 'contact' %}aria-current="page"{% endif %}>Contact</a>
+    <a class="btn btn-primary" href="{{ url_for('contact') }}">Commission</a>
+  </div>
+</nav>

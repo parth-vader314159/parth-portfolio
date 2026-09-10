@@ -1,0 +1,7 @@
+{# Bottom tab bar — artboard 2g. Phone widths only (see site.css). #}
+<div class="tabbar" role="navigation" aria-label="Sections">
+  <a href="{{ url_for('home') }}" {% if page == 'index' %}aria-current="page"{% endif %}>Index</a>
+  <a href="{{ url_for('archive') }}" {% if page == 'archive' %}aria-current="page"{% endif %}>Archive</a>
+  <a href="{{ url_for('about') }}" {% if page == 'about' %}aria-current="page"{% endif %}>About</a>
+  <a href="{{ url_for('contact') }}" {% if page == 'contact' %}aria-current="page"{% endif %}>Contact</a>
+</div>

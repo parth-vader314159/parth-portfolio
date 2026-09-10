@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate with context %}
+{% block title %}Archive — {{ site.name }}{% endblock %}
+{% block description %}Every published frame, 2019–{{ current_year }} — filter by automobile, wildlife, street or abstract.{% endblock %}
+
+{% block content %}
+{# ── Archive — artboard 2c ───────────────────────────────────────────────── #}
+<div class="page-head">
+  <div>
+    <span class="pp-kick">Everything, {{ year_from }} — {{ current_year }}</span>
+    <h1 class="display-md">The archive</h1>
+  </div>
+  <div class="seg filter-bar" role="group" aria-label="Filter by category" id="filter-bar">
+    <a class="seg-opt" href="{{ url_for('archive') }}"
+       data-filter="all" {% if not active_category %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
+      <span class="full">All {{ category_counts['all'] }}</span>
+    </a>
+    {% for cat in categories %}
+      {% if category_counts[cat.value] %}
+      <a class="seg-opt" href="{{ url_for('archive') }}?category={{ cat.value }}"
+         data-filter="{{ cat.value }}"
+         {% if active_category == cat %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
+        <span class="full">{{ cat.short_label }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+<div class="archive-grid" id="archive-grid"
+     data-total="{{ page_data.total }}"
+     data-category="{{ active_category.value if active_category else '' }}">
+  {% for photo in page_data.items %}
+    {{ plate(photo,
+             sizes="(max-width:640px) 50vw, (max-width:900px) 50vw, 25vw",
+             classes="archive-cell" ~ (" archive-cell--feature" if loop.index == 5 else "") ~ " reveal",
+             eager=(loop.index <= 4)) }}
+  {% else %}
+    <div class="state">
+      <h2>Nothing here yet</h2>
+      <p>{% if active_category %}No {{ active_category.label|lower }} frames are published.{% else %}No frames are published yet.{% endif %}</p>
+      {% if active_category %}<a class="btn btn-ghost" href="{{ url_for('archive') }}">Show everything</a>{% endif %}
+    </div>
+  {% endfor %}
+</div>
+
+<div class="archive-foot">
+  <span class="pp-kick pp-num" id="archive-count">Showing {{ page_data.items|length }} of {{ page_data.total }}</span>
+  {% if page_data.has_more %}
+    <a class="btn btn-ghost" id="load-more"
+       href="{{ url_for('archive') }}?{% if active_category %}category={{ active_category.value }}&amp;{% endif %}offset={{ page_data.offset + page_data.limit }}"
+       data-next-offset="{{ page_data.offset + page_data.limit }}">Load more</a>
+  {% endif %}
+</div>
+{% endblock %}

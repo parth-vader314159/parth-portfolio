@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate with context %}
+{% block title %}About — {{ site.name }}{% endblock %}
+{% block description %}Patiala-based photographer. Automotive, wildlife, street and portrait commissions across Punjab, Haryana and Delhi NCR.{% endblock %}
+
+{% block content %}
+{# ── About — artboard 2e ─────────────────────────────────────────────────── #}
+<div class="about-grid">
+  {{ plate(portrait, sizes="(max-width:900px) 380px, 38vw", classes="about-portrait", placeholder="Portrait of me") }}
+  <div>
+    <span class="pp-kick">About</span>
+    <h1 class="display-md">Patiala, a long lens, and no patience for staged pictures.</h1>
+    <p>I started by watching cars on screens and never really left the habit of chasing moving
+       things. Wildlife taught me to wait; street taught me to stop waiting. The abstract work is
+       what's left when I take everything recognisable out of the frame.</p>
+    <p>Available across Punjab, Haryana and Delhi NCR for automotive shoots, editorial commissions
+       and portraits. I deliver colour-graded RAWs, not filters.</p>
+
+    <div class="spec-list">
+      <div class="spec-row"><span class="pp-kick pp-kick--dim">Shoots</span><b>{{ shoot_kinds|join(' · ') }}</b></div>
+      <div class="spec-row"><span class="pp-kick pp-kick--dim">Published</span><b>Wallmag Magazine</b></div>
+      <div class="spec-row"><span class="pp-kick pp-kick--dim">Based</span><b>{{ site.contact_studio }}</b></div>
+    </div>
+  </div>
+</div>
+
+{# Figures are computed, not written in — see services/gallery.site_stats. #}
+<div class="stats">
+  <div class="stat"><span class="stat-num pp-num">{{ stats.frames_online }}</span><span class="pp-kick pp-kick--dim">Frames online</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ stats.years_shooting }}</span><span class="pp-kick pp-kick--dim">Years shooting</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ stats.commissions }}</span><span class="pp-kick pp-kick--dim">Commissions</span></div>
+  <div class="stat"><span class="stat-num pp-num">{{ '%02d'|format(stats.ongoing_series) }}</span><span class="pp-kick pp-kick--dim">Ongoing series</span></div>
+</div>
+
+<div class="cta-band">
+  <h2>Got a car, an animal, or a face worth a frame?</h2>
+  <a class="btn btn-ghost" href="{{ url_for('contact') }}">Book a shoot</a>
+</div>
+{% endblock %}

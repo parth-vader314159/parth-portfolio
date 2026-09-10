@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate with context %}
+{% block title %}{{ series.title }} — {{ site.name }}{% endblock %}
+{% block description %}{{ series.summary or (series.category.label ~ ' series, ' ~ series.year|string) }}{% endblock %}
+{% block og_image %}{% if cover %}<meta property="og:image" content="{{ site.base_url }}{{ cover.full }}">{% endif %}{% endblock %}
+
+{% block content %}
+{# Layout mirrors the opened series at the foot of artboard 2d. #}
+<div class="page-head">
+  <div>
+    <span class="pp-kick">
+      <a href="{{ url_for('series_index') }}" style="color:inherit">Series</a>
+      — {{ series.category_note or series.category.label }} · {{ series.year }}
+    </span>
+    <h1 class="display-md">{{ series.title }}</h1>
+  </div>
+  <span class="pp-kick pp-num pp-kick--dim" style="margin-left:auto">{{ series.photo_count }} frame{{ '' if series.photo_count == 1 else 's' }}</span>
+</div>
+
+{% if series.summary %}
+<div style="padding:0 var(--pad) 26px">
+  <p style="font-size:15.5px;line-height:27px;margin:0;color:var(--ink-78);max-width:60ch">{{ series.summary }}</p>
+</div>
+{% endif %}
+
+{{ plate(cover, sizes="100vw", classes="series-open-plate", placeholder="Series opening frame") }}
+
+{% if plates %}
+<div class="series-plates">
+  {% for photo in plates %}
+    {{ plate(photo, sizes="(max-width:640px) 50vw, 33vw", classes="reveal") }}
+  {% endfor %}
+</div>
+{% elif not cover %}
+<div class="state" style="padding:64px var(--pad)">
+  <h2>This series has no frames yet</h2>
+  <p>Photographs assigned to “{{ series.title }}” will appear here.</p>
+  <a class="btn btn-ghost" href="{{ url_for('archive') }}">Browse the archive</a>
+</div>
+{% endif %}
+
+<div class="archive-foot">
+  <a class="btn btn-ghost" href="{{ url_for('series_index') }}">← All series</a>
+  <a class="btn btn-primary" href="{{ url_for('contact') }}" style="margin-left:auto">Commission a shoot</a>
+</div>
+{% endblock %}

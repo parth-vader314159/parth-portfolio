@@ -1,0 +1,25 @@
+# environment
+.env
+.venv/
+venv/
+
+# database
+*.db
+*.db-wal
+*.db-shm
+
+# uploaded and derived media
+media/originals/
+media/derived/
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/

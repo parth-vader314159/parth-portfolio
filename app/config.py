@@ -1,0 +1,88 @@
+"""Application settings, sourced from the environment (.env in development)."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # --- core ---
+    app_name: str = "Parth Sharma Photography"
+    environment: str = Field(default="development")
+    debug: bool = Field(default=True)
+    base_url: str = Field(default="http://127.0.0.1:8000")
+
+    # --- security ---
+    # Must be overridden in production; startup refuses to boot with the default.
+    secret_key: str = Field(default="dev-only-insecure-change-me")
+    access_token_ttl_minutes: int = Field(default=60 * 12)
+    cookie_secure: bool = Field(default=False)
+
+    # --- database ---
+    database_url: str = Field(default=f"sqlite:///{PROJECT_ROOT / 'portfolio.db'}")
+
+    # --- admin bootstrap (used only by `python -m app.seed`) ---
+    admin_email: str = Field(default="parth314159@gmail.com")
+    admin_password: str = Field(default="")
+
+    # --- media ---
+    media_dir: Path = Field(default=PROJECT_ROOT / "media")
+    max_upload_bytes: int = Field(default=25 * 1024 * 1024)
+
+    # --- site content shown in the UI ---
+    contact_email: str = Field(default="parth314159@gmail.com")
+    contact_phone: str = Field(default="+91 7988412754")
+    contact_instagram: str = Field(default="@pi_3.141592653589793238")
+    contact_studio: str = Field(default="Thapar, Patiala")
+    bookings_open: bool = Field(default=True)
+    years_shooting: int = Field(default=5)
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_database_url(cls, v: str) -> str:
+        """Accept the `postgres://` URLs that Render and Heroku hand out.
+
+        SQLAlchemy 2.0 removed that alias and only knows `postgresql://`,
+        so a pasted provider URL would otherwise fail with NoSuchModuleError.
+        Also pin the driver to psycopg 3, which is what we install.
+        """
+        if v.startswith("postgres://"):
+            v = "postgresql://" + v[len("postgres://") :]
+        if v.startswith("postgresql://"):
+            v = "postgresql+psycopg://" + v[len("postgresql://") :]
+        return v
+
+    @field_validator("media_dir")
+    @classmethod
+    def _ensure_media_dir(cls, v: Path) -> Path:
+        v.mkdir(parents=True, exist_ok=True)
+        (v / "originals").mkdir(exist_ok=True)
+        (v / "derived").mkdir(exist_ok=True)
+        return v
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() in {"production", "prod"}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.is_production and settings.secret_key == "dev-only-insecure-change-me":
+        raise RuntimeError(
+            "SECRET_KEY must be set to a unique value when ENVIRONMENT=production"
+        )
+    return settings
+
+
+settings = get_settings()

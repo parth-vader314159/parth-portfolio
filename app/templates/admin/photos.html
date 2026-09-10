@@ -1,0 +1,181 @@
+{% extends "admin/_base.html" %}
+{% block title %}Photographs — Admin{% endblock %}
+
+{% block content %}
+<div class="admin-head">
+  <div>
+    <span class="pp-kick pp-num">{{ total }} photograph{{ '' if total == 1 else 's' }}</span>
+    <h1 class="display-md" style="font-size:38px">Photographs</h1>
+  </div>
+</div>
+
+{# ── Upload ──────────────────────────────────────────────────────────────── #}
+<section class="admin-section">
+  <div class="admin-section-head"><h2 style="font-size:22px;margin:0">Add a photograph</h2></div>
+
+  <form class="admin-form" method="post" action="{{ url_for('admin_photo_create') }}"
+        enctype="multipart/form-data" data-upload-form>
+    <div class="field span-2">
+      <label for="upload">Image file</label>
+      <input class="input" id="upload" name="upload" type="file" required
+             accept="image/jpeg,image/png,image/webp">
+      <span class="hint">JPEG, PNG or WebP, up to 25MB. Responsive WebP sizes are generated on upload.</span>
+    </div>
+
+    <div class="field">
+      <label for="title">Title</label>
+      <input class="input" id="title" name="title" type="text" required maxlength="200"
+             placeholder="Apex, Late Braking">
+    </div>
+
+    <div class="field">
+      <label for="category">Category</label>
+      <select class="input" id="category" name="category" required>
+        {% for c in categories %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="series_id">Series</label>
+      <select class="input" id="series_id" name="series_id">
+        <option value="">— none —</option>
+        {% for s in series_list %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="location">Location</label>
+      <input class="input" id="location" name="location" type="text" maxlength="160"
+             placeholder="Adalat Bazaar, Patiala">
+    </div>
+
+    <div class="field span-2">
+      <label for="caption">Caption</label>
+      <textarea class="input" id="caption" name="caption" rows="2" maxlength="2000"
+                placeholder="Doubles as the alt text — describe what's in the frame."></textarea>
+    </div>
+
+    <div class="checks span-2">
+      <label class="check"><input type="checkbox" name="is_published" value="1" checked> Published</label>
+      <label class="check"><input type="checkbox" name="is_featured" value="1"> Featured on the home page</label>
+    </div>
+
+    <div class="span-2">
+      <button type="submit" class="btn btn-primary">Upload</button>
+    </div>
+  </form>
+</section>
+
+{# ── Filter ──────────────────────────────────────────────────────────────── #}
+<section class="admin-section">
+  <form class="admin-filter" method="get" action="{{ url_for('admin_photos') }}">
+    <div class="field" style="flex:1;min-width:200px">
+      <label for="q">Search</label>
+      <input class="input" id="q" name="q" type="search" value="{{ search }}"
+             placeholder="Title, caption or location">
+    </div>
+    <div class="field">
+      <label for="filter-category">Category</label>
+      <select class="input" id="filter-category" name="category">
+        <option value="">All</option>
+        {% for c in categories %}
+        <option value="{{ c.value }}" {% if active_category == c %}selected{% endif %}>{{ c.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-ghost">Filter</button>
+    {% if search or active_category %}
+      <a class="btn btn-ghost" href="{{ url_for('admin_photos') }}">Clear</a>
+    {% endif %}
+  </form>
+</section>
+
+{# ── List ────────────────────────────────────────────────────────────────── #}
+{% if photos %}
+<section class="admin-section">
+  <div class="admin-rows">
+    {% for p in photos %}
+    <details class="admin-row">
+      <summary>
+        <span class="admin-thumb" style="background:{{ p.placeholder_color }}">
+          <img src="/media/derived/{{ p.filename }}-320.webp" alt="" loading="lazy" decoding="async">
+        </span>
+        <span class="admin-row-main">
+          <b>{{ p.title }}</b>
+          <span class="pp-kick pp-kick--dim">
+            {{ p.category.label }}
+            {%- if p.series %} · {{ p.series.title }}{% endif -%}
+            {%- if p.location %} · {{ p.location }}{% endif %}
+          </span>
+        </span>
+        <span class="admin-row-flags">
+          {% if p.is_featured %}<span class="pill pill--featured">featured</span>{% endif %}
+          <span class="pill pill--{{ 'published' if p.is_published else 'draft' }}">
+            {{ 'published' if p.is_published else 'draft' }}
+          </span>
+        </span>
+        <span class="admin-row-chev" aria-hidden="true">Edit</span>
+      </summary>
+
+      <form class="admin-form" method="post" action="{{ url_for('admin_photo_update', photo_id=p.id) }}">
+        <div class="field">
+          <label for="title-{{ p.id }}">Title</label>
+          <input class="input" id="title-{{ p.id }}" name="title" type="text" value="{{ p.title }}" required maxlength="200">
+        </div>
+        <div class="field">
+          <label for="category-{{ p.id }}">Category</label>
+          <select class="input" id="category-{{ p.id }}" name="category" required>
+            {% for c in categories %}
+            <option value="{{ c.value }}" {% if p.category == c %}selected{% endif %}>{{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="series-{{ p.id }}">Series</label>
+          <select class="input" id="series-{{ p.id }}" name="series_id">
+            <option value="">— none —</option>
+            {% for s in series_list %}
+            <option value="{{ s.id }}" {% if p.series_id == s.id %}selected{% endif %}>{{ s.title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="location-{{ p.id }}">Location</label>
+          <input class="input" id="location-{{ p.id }}" name="location" type="text" value="{{ p.location or '' }}" maxlength="160">
+        </div>
+        <div class="field span-2">
+          <label for="caption-{{ p.id }}">Caption</label>
+          <textarea class="input" id="caption-{{ p.id }}" name="caption" rows="2" maxlength="2000">{{ p.caption or '' }}</textarea>
+        </div>
+        <div class="field">
+          <label for="position-{{ p.id }}">Order</label>
+          <input class="input pp-num" id="position-{{ p.id }}" name="position" type="number" value="{{ p.position }}">
+          <span class="hint">Lower numbers appear first.</span>
+        </div>
+        <div class="field">
+          <label>Stored</label>
+          <span class="hint pp-num">{{ p.width }}×{{ p.height }} · <a href="/photo/{{ p.slug }}" target="_blank" rel="noopener">/photo/{{ p.slug }} ↗</a></span>
+        </div>
+        <div class="checks span-2">
+          <label class="check"><input type="checkbox" name="is_published" value="1" {% if p.is_published %}checked{% endif %}> Published</label>
+          <label class="check"><input type="checkbox" name="is_featured" value="1" {% if p.is_featured %}checked{% endif %}> Featured</label>
+        </div>
+        <div class="span-2 admin-row-actions">
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+
+      <form method="post" action="{{ url_for('admin_photo_delete', photo_id=p.id) }}"
+            data-confirm="Delete “{{ p.title }}” and its image files? This cannot be undone.">
+        <button type="submit" class="btn btn-ghost btn-danger">Delete photograph</button>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="empty-note">
+  {% if search or active_category %}Nothing matches that filter.{% else %}No photographs yet — upload the first one above.{% endif %}
+</p>
+{% endif %}
+{% endblock %}

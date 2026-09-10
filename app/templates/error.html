@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ status }} — {{ site.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="pp-kick pp-num">Error {{ status }}</span>
+    <h1 class="display-md">{{ heading }}</h1>
+  </div>
+</div>
+<div style="padding:0 var(--pad) 48px">
+  <p style="font-size:16px;line-height:28px;color:var(--ink-78);max-width:52ch;margin:0 0 26px">{{ message }}</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    <a class="btn btn-ghost" href="{{ url_for('archive') }}">Browse the archive</a>
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to the index</a>
+  </div>
+</div>
+<div class="cta-band">
+  <h2>Nothing stands still. Neither do I.</h2>
+  <a class="btn btn-ghost" href="{{ url_for('contact') }}">Get in touch</a>
+</div>
+{% endblock %}

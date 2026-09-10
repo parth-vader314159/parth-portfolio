@@ -1,0 +1,85 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Creates the web service and a Postgres database together. From the Render
+# dashboard: New → Blueprint, point it at this repo, Apply.
+#
+# NOTE ON UPLOADS: `disk` below persists /app/media across deploys. Disks are
+# a paid feature and pin the service to one instance (no horizontal scaling).
+# On the free tier, delete the `disk:` block — the site will run, but any
+# photograph uploaded through /admin disappears on the next deploy or restart.
+# For scaling or free-tier durability, move media to S3/Cloudflare R2 instead.
+
+services:
+  - type: web
+    name: parth-portfolio
+    runtime: python
+    plan: starter
+    region: singapore # closest to Patiala; oregon/frankfurt also available
+    branch: main
+
+    buildCommand: "./render-build.sh"
+    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+
+    healthCheckPath: /healthz
+
+    disk:
+      name: media
+      mountPath: /app/media
+      sizeGB: 5
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+
+      # Generated once by Render and then held stable. Rotating it signs
+      # every admin out.
+      - key: SECRET_KEY
+        generateValue: true
+
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+
+      # Sessions must only travel over HTTPS in production.
+      - key: COOKIE_SECURE
+        value: "true"
+
+      # Set this to your real domain once it is attached, otherwise canonical
+      # URLs, OG tags and the sitemap will point at the wrong host.
+      - key: BASE_URL
+        value: https://parth-portfolio.onrender.com
+
+      - key: DATABASE_URL
+        fromDatabase:
+          name: parth-portfolio-db
+          property: connectionString
+
+      - key: MEDIA_DIR
+        value: /app/media
+
+      # Site content shown in the UI — edit here or in the dashboard.
+      - key: CONTACT_EMAIL
+        value: parth314159@gmail.com
+      - key: CONTACT_PHONE
+        value: "+91 7988412754"
+      - key: CONTACT_INSTAGRAM
+        value: "@pi_3.141592653589793238"
+      - key: CONTACT_STUDIO
+        value: Thapar, Patiala
+      - key: BOOKINGS_OPEN
+        value: "true"
+      - key: YEARS_SHOOTING
+        value: "5"
+
+      # Leave unset. Set it in the dashboard only while creating the first
+      # admin account, then clear it. See README → Deploying to Render.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: parth-portfolio-db
+    plan: basic-256mb
+    region: singapore
