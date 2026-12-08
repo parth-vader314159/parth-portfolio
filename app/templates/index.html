@@ -1,83 +1,131 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate, thumb with context %}
+{% from "_macros.html" import album, tile with context %}
 {% block title %}{{ site.name }} — automobile, wildlife, street, abstract{% endblock %}
+{% block og_image %}{% if hero %}<meta property="og:image" content="{{ site.base_url }}{{ hero.full }}">{% endif %}{% endblock %}
 
 {% block content %}
-{# ── Opening frame — artboard 2a ─────────────────────────────────────────── #}
-<div class="hero pp-plate pp-wipe">
-  {% if hero %}
-    <img src="{{ hero.src }}" srcset="{{ hero.srcset }}" sizes="100vw"
-         width="{{ hero.width }}" height="{{ hero.height }}"
-         alt="{{ hero.caption or hero.title }}" fetchpriority="high" decoding="async">
+{# ── The opening sequence ─────────────────────────────────────────────────
+   The site opens as the phone every frame on it was shot on. Six acts,
+   scrubbed by the scroll position of .dev-track:
+
+     float  the S26 turns under the hero
+     zoom   the camera pushes in until the screen is the window
+     lock   the lock screen — real clock, real battery
+     unlock it lifts away
+     home   the home screen
+     open   the Gallery icon expands, and the page below takes over
+
+   The screen is the viewport, so it is landscape on a laptop and portrait on
+   a phone, like the device itself. None of it is navigation: the tab bar and
+   the Gallery below are. Without script the whole sequence is hidden (see
+   base.html's noscript) and the page stands on its own. #}
+<div class="dev-scroll" id="dev-scroll">
+  <div class="dev-sticky">
+
+    <div class="dev-floor" aria-hidden="true"></div>
+    <canvas id="stage" class="dev-stage"
+            data-three="{{ url_for('static', path='vendor/three/three.module.js') }}"
+            data-loader="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}"
+            data-model="{{ url_for('static', path='models/galaxy-s26.glb') }}"
+            aria-hidden="true"></canvas>
+
+    <div class="dev-hero" id="dev-hero">
+      <span class="lbl" style="color:var(--color-accent-2-700)">Patiala · {{ year_from }}—{{ current_year }}</span>
+      <h1 style="font:400 clamp(34px,6.2vw,86px)/1.02 var(--font-display);letter-spacing:-.022em;margin:14px 0 0;max-width:min(17ch,40vw);animation:rise 1.1s cubic-bezier(.16,.84,.3,1) both">I shoot things that don't hold still.</h1>
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:32px;margin-top:clamp(18px,3vh,34px);animation:rise 1.1s .14s cubic-bezier(.16,.84,.3,1) both">
+        <div style="max-width:min(32ch,40vw);min-width:200px">
+          <hr class="dash">
+          <p style="font:400 15.5px/1.6 var(--font-body);letter-spacing:-.012em;margin:14px 0 0;color:#C9C9C2">I've never owned a camera. Everything here was made on the phone in my pocket.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:11px">
+          <span class="pulse-dot"></span>
+          <span class="lbl lbl--quiet" id="stage-hint">Scroll to unlock it</span>
+        </div>
+      </div>
+    </div>
+
+    {# The screen itself: the lock screen over the home screen. The box is the
+       display's own logical size — its aspect ratio, not the window's — and
+       site.js maps it onto the four projected corners of the model's glass
+       with a perspective matrix, so it is glued to the phone for the whole
+       sequence and the interface never relayouts. .scr-glass is the sheet of
+       glass over the top of it. #}
+    <div class="dev-screen" id="dev-screen" aria-hidden="true">
+      {% include "_device.html" %}
+      <span class="scr-glass" id="scr-glass"></span>
+    </div>
+
+    {# The Gallery opening out of its icon. What grows out of the icon is the
+       app's own first screen, so the expansion reads as One UI's rather than
+       as a hole; it fades out again as the real page below takes the window. #}
+    <div class="dev-open" id="dev-open" aria-hidden="true">
+      <div class="dev-open-in" id="dev-open-in">
+        <div class="u-sec">
+          <h2>Essential albums</h2>
+          <span class="u-more">View all</span>
+        </div>
+        <div class="u-body">
+          <div class="u-albums">
+            {% for s in series_list[:3] %}{{ album(s) }}{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# The scroll track. Its height is what the sequence is scrubbed against. #}
+  <div class="dev-track" aria-hidden="true">
+    <div data-act="float"  style="height:130vh"></div>
+    <div data-act="zoom"   style="height:210vh"></div>
+    <div data-act="lock"   style="height:100vh"></div>
+    <div data-act="unlock" style="height:80vh"></div>
+    <div data-act="home"   style="height:100vh"></div>
+    <div data-act="open"   style="height:90vh"></div>
+  </div>
+</div>
+
+{# ── The Gallery proper ───────────────────────────────────────────────── #}
+<div class="u-sec">
+  <h2>Essential albums</h2>
+  <a class="u-more" href="{{ url_for('series_index') }}">View all</a>
+</div>
+
+<div class="u-body">
+  {% if series_list %}
+  <div class="u-albums">
+    {% for s in series_list %}{{ album(s) }}{% endfor %}
+  </div>
   {% endif %}
-  {% if site.bookings_open %}
-    <span class="hero-badge"><i></i>New</span>
+
+  <div class="u-stats" style="margin-top:14px">
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.frames_online }}">{{ '%02d'|format(stats.frames_online) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Frames</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.ongoing_series }}">{{ '%02d'|format(stats.ongoing_series) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Albums</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.years_shooting }}">{{ '%02d'|format(stats.years_shooting) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Years</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.commissions }}">{{ '%02d'|format(stats.commissions) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Commissions</span></div>
+  </div>
+
+  <div class="u-card" style="margin-top:14px;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">
+    <div>
+      <span style="display:block;font:500 16px var(--font-body);letter-spacing:-.016em">Shot on a phone, all of it</span>
+      <span style="display:block;margin-top:5px;font:400 13.5px/1.55 var(--font-body);color:var(--u-dim);max-width:46ch">No camera, no kit to choose from. Borrowed bodies when someone would lend me one — everything else is this.</span>
+    </div>
+    <a class="u-chip push" href="{{ url_for('about') }}">Read the story</a>
+  </div>
+
+  {% if recent %}
+  <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin:26px 0 10px">Recent pictures</span>
+  <div class="u-shots">
+    {% for photo in recent %}{{ tile(photo) }}{% endfor %}
+  </div>
   {% endif %}
-  <div class="hero-caption">
-    <span class="pp-kick">Patiala, India — automobile · wildlife · street · abstract</span>
-    <h1 class="hero-title display pp-rise">I shoot things that don't hold still.</h1>
+
+  <div class="u-card" style="margin-top:14px;padding:clamp(20px,3vw,30px)">
+    <span class="lbl" style="color:var(--u-blue);font-size:10px">Commissions</span>
+    <h2 style="font:400 clamp(21px,2.6vw,28px)/1.14 var(--font-display);letter-spacing:-.024em;margin:12px 0 0;max-width:20ch">Got a car, an animal, or a face worth a frame?</h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:20px">
+      <a class="u-fill" href="{{ url_for('contact') }}">Start a brief</a>
+      <span class="lbl" style="color:var(--u-dim);font-size:10.5px">{{ 'Bookings open' if site.bookings_open else 'Bookings closed' }}</span>
+    </div>
   </div>
-</div>
-
-<div class="home-intro">
-  <p>Motorsport paddocks, jungle hides, and a walk around my house. Commissions for teams,
-     magazines and people who want their own face taken seriously. Full colour, always.</p>
-  <div class="home-intro-actions">
-    <a class="btn btn-ghost" href="{{ url_for('archive') }}">See the archive</a>
-    <a class="btn btn-primary" href="{{ url_for('contact') }}">Book a shoot</a>
-  </div>
-</div>
-
-<hr class="hr" style="margin:0 var(--pad)">
-
-{# ── Work index ──────────────────────────────────────────────────────────── #}
-<div class="index-head">
-  <span class="pp-kick">{{ series_count|spell_count }} bodies of work</span>
-  <span class="pp-kick pp-num pp-kick--dim">{{ stats.frames_online }} frame{{ '' if stats.frames_online == 1 else 's' }} online</span>
-</div>
-
-{% if featured %}
-<div class="work-index">
-  {% for photo in featured %}
-  <figure class="work-item reveal">
-    {{ plate(photo, sizes="(max-width:900px) 100vw, 40vw", placeholder=photo.category.label) }}
-    <figcaption class="plate-caption">
-      <span class="idx pp-num">{{ '%02d'|format(loop.index) }}</span>
-      <span class="name">{{ photo.title }}</span>
-      <span class="meta pp-num">{{ photo.category.label }}{% if category_counts[photo.category.value] %} · {{ category_counts[photo.category.value] }}{% endif %}</span>
-    </figcaption>
-  </figure>
-  {% endfor %}
-</div>
-{% endif %}
-
-{# ── Bodies of work index — the hover list from artboard 2b ──────────────── #}
-{% if series_list %}
-<div style="padding:0 var(--pad) 44px">
-  <div class="series-links">
-    {% for s in series_list %}
-    <a href="{{ url_for('series_detail', slug=s.slug) }}">
-      <span class="idx pp-num">{{ '%02d'|format(loop.index) }}</span>
-      <span class="name">{{ s.title }}</span>
-      <span class="count pp-num">{{ s.photo_count }}</span>
-    </a>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
-{# ── Recent strip — artboard 2b foot ─────────────────────────────────────── #}
-{% if recent %}
-<div class="recent-strip">
-  <span class="pp-kick">Recent</span>
-  {% for photo in recent %}{{ thumb(photo) }}{% endfor %}
-  <a class="btn btn-ghost" href="{{ url_for('archive') }}">Open archive →</a>
-</div>
-{% endif %}
-
-{# ── Navy close ──────────────────────────────────────────────────────────── #}
-<div class="cta-band">
-  <h2>Got a car, an animal, or a face worth a frame?</h2>
-  <a class="btn btn-ghost" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>
 </div>
 {% endblock %}

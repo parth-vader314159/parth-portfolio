@@ -49,6 +49,12 @@
              placeholder="Adalat Bazaar, Patiala">
     </div>
 
+    <div class="field">
+      <label for="exposure">Exposure</label>
+      <input class="input" id="exposure" name="exposure" type="text" maxlength="40"
+             placeholder="1/250 · f/4">
+    </div>
+
     <div class="field span-2">
       <label for="caption">Caption</label>
       <textarea class="input" id="caption" name="caption" rows="2" maxlength="2000"
@@ -142,6 +148,10 @@
         <div class="field">
           <label for="location-{{ p.id }}">Location</label>
           <input class="input" id="location-{{ p.id }}" name="location" type="text" value="{{ p.location or '' }}" maxlength="160">
+        </div>
+        <div class="field">
+          <label for="exposure-{{ p.id }}">Exposure</label>
+          <input class="input" id="exposure-{{ p.id }}" name="exposure" type="text" value="{{ p.exposure or '' }}" maxlength="40" placeholder="1/250 · f/4">
         </div>
         <div class="field span-2">
           <label for="caption-{{ p.id }}">Caption</label>

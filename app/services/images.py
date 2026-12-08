@@ -6,6 +6,7 @@ templates paint behind the plate while the file decodes.
 """
 from __future__ import annotations
 
+import io
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.config import settings
+from app.services.storage import get_storage
 
 # Widths cover the plate sizes the design actually uses: 58px series thumbs,
 # 120px recent strip, quarter-width archive cells, up to the 1280px full bleed.
@@ -36,12 +38,18 @@ class StoredImage:
     placeholder_color: str
 
 
-def _originals_dir() -> Path:
-    return settings.media_dir / "originals"
+def _original_key(stem: str, suffix: str) -> str:
+    return f"originals/{stem}{suffix}"
 
 
-def _derived_dir() -> Path:
-    return settings.media_dir / "derived"
+def _derived_key(stem: str, label: str) -> str:
+    return f"derived/{stem}-{label}.webp"
+
+
+def _webp_bytes(img: Image.Image, quality: int) -> bytes:
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "WEBP", quality=quality, method=5)
+    return buf.getvalue()
 
 
 def _average_color(img: Image.Image) -> str:
@@ -60,8 +68,6 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
     if len(data) > settings.max_upload_bytes:
         limit_mb = settings.max_upload_bytes // (1024 * 1024)
         raise ImageError(f"That file is larger than the {limit_mb}MB limit.")
-
-    import io
 
     try:
         img = Image.open(io.BytesIO(data))
@@ -87,7 +93,8 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
     if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
         suffix = ".jpg"
 
-    _originals_dir().joinpath(f"{stem}{suffix}").write_bytes(data)
+    storage = get_storage()
+    storage.put(_original_key(stem, suffix), data)
 
     for target in DERIVATIVE_WIDTHS:
         if target > width and target != DERIVATIVE_WIDTHS[0]:
@@ -95,15 +102,11 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
             continue
         derivative = img.copy()
         derivative.thumbnail((target, target * 4), Image.Resampling.LANCZOS)
-        derivative.convert("RGB").save(
-            _derived_dir() / f"{stem}-{target}.webp", "WEBP", quality=82, method=5
-        )
+        storage.put(_derived_key(stem, str(target)), _webp_bytes(derivative, 82))
 
     full = img.copy()
     full.thumbnail((FULL_WIDTH, FULL_WIDTH * 4), Image.Resampling.LANCZOS)
-    full.convert("RGB").save(
-        _derived_dir() / f"{stem}-full.webp", "WEBP", quality=88, method=5
-    )
+    storage.put(_derived_key(stem, "full"), _webp_bytes(full, 88))
 
     return StoredImage(
         filename=stem,
@@ -119,22 +122,23 @@ def available_widths(image_width: int) -> list[int]:
 
 
 def src_for(filename: str, width: int = 1024) -> str:
-    return f"/media/derived/{filename}-{width}.webp"
+    return get_storage().url(_derived_key(filename, str(width)))
 
 
 def full_src_for(filename: str) -> str:
-    return f"/media/derived/{filename}-full.webp"
+    return get_storage().url(_derived_key(filename, "full"))
 
 
 def srcset_for(filename: str, image_width: int) -> str:
+    storage = get_storage()
     return ", ".join(
-        f"/media/derived/{filename}-{w}.webp {w}w" for w in available_widths(image_width)
+        f"{storage.url(_derived_key(filename, str(w)))} {w}w"
+        for w in available_widths(image_width)
     )
 
 
 def delete_image(filename: str) -> None:
     """Remove an original and every derivative. Missing files are ignored."""
-    for path in _originals_dir().glob(f"{filename}.*"):
-        path.unlink(missing_ok=True)
-    for path in _derived_dir().glob(f"{filename}-*.webp"):
-        path.unlink(missing_ok=True)
+    storage = get_storage()
+    storage.delete_prefix(f"originals/{filename}.")
+    storage.delete_prefix(f"derived/{filename}-")

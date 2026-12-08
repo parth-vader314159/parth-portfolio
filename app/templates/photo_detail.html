@@ -1,45 +1,57 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate with context %}
+{% from "_macros.html" import tile with context %}
 {% block title %}{{ photo.title }} — {{ site.name }}{% endblock %}
 {% block description %}{{ photo.caption or (photo.category.label ~ ' photograph by Parth Sharma') }}{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site.base_url }}{{ photo.full }}">{% endblock %}
 
 {% block content %}
-{# Shareable page behind every plate; the lightbox is the in-page shortcut. #}
-<div class="page-head">
-  <div>
-    <span class="pp-kick">
-      <a href="{{ url_for('archive') }}?category={{ photo.category.value }}" style="color:inherit">{{ photo.category.label }}</a>
-      {% if photo.location %} — {{ photo.location }}{% endif %}
+{# The shareable page behind every tile; the viewer is the in-page shortcut.
+   Laid out like the viewer so the two read as the same screen. #}
+<div style="display:flex;align-items:center;gap:10px;padding:0 clamp(18px,4vw,30px) 10px">
+  <a class="u-round" href="{{ url_for('archive') }}?category={{ photo.category.value }}"
+     aria-label="Back to {{ photo.category.label|lower }} pictures">
+    <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+  </a>
+  <div style="min-width:0">
+    <h1 style="margin:0;font:500 17px/1.2 var(--font-body);letter-spacing:-.018em">{{ photo.title }}</h1>
+    <span style="display:block;font:400 12.5px var(--font-body);color:var(--u-dim)">
+      {{ photo.category.label }}{% if photo.location %} · {{ photo.location }}{% endif %}
     </span>
-    <h1 class="display-md">{{ photo.title }}</h1>
   </div>
+  <a class="u-chip push" href="{{ url_for('contact') }}">Licence this frame</a>
 </div>
 
-<div class="pp-plate" style="background:{{ photo.placeholder_color }};max-height:78vh;margin:0 var(--pad)">
+<div style="margin:0 clamp(10px,2vw,18px);border-radius:22px;overflow:hidden;background:#000;display:grid;place-items:center">
   <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="100vw"
        width="{{ photo.width }}" height="{{ photo.height }}"
        alt="{{ photo.caption or photo.title }}"
-       style="object-fit:contain;max-height:78vh" fetchpriority="high" decoding="async">
+       style="display:block;max-width:100%;max-height:72vh;width:auto;height:auto;object-fit:contain"
+       fetchpriority="high" decoding="async">
 </div>
 
-{% if photo.caption %}
-<div style="padding:26px var(--pad) 0">
-  <p style="font-size:16px;line-height:28px;margin:0;color:var(--ink-82);max-width:60ch">{{ photo.caption }}</p>
-</div>
-{% endif %}
-
-<div class="archive-foot" style="border-top:0">
-  {% if series %}
-    <a class="btn btn-ghost" href="{{ url_for('series_detail', slug=series.slug) }}">From “{{ series.title }}”</a>
+<div class="lb-foot">
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Album</span><p>{{ photo.series_title or '—' }}</p></div>
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Subject</span><p>{{ photo.category.label }}</p></div>
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Shot on</span><p>{{ site.shot_on }}</p></div>
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Year</span><p class="num">{{ photo.year or '—' }}</p></div>
+  {% if photo.exposure %}
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Exposure</span><p class="num">{{ photo.exposure }}</p></div>
   {% endif %}
-  <a class="btn btn-ghost" href="{{ url_for('archive') }}" style="margin-left:auto">← Back to the archive</a>
+  {% if series %}
+  <a class="u-chip push" href="{{ url_for('series_detail', slug=series.slug) }}">From “{{ series.title }}”</a>
+  {% endif %}
 </div>
 
-{% if related %}
-<div class="index-head"><span class="pp-kick">More {{ photo.category.label|lower }}</span></div>
-<div class="series-plates">
-  {% for other in related %}{{ plate(other, sizes="(max-width:640px) 50vw, 33vw", classes="reveal") }}{% endfor %}
+<div class="u-body">
+  {% if photo.caption %}
+  <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:0 0 22px;max-width:62ch">{{ photo.caption }}</p>
+  {% endif %}
+
+  {% if related %}
+  <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin-bottom:10px">More {{ photo.category.label|lower }}</span>
+  <div class="u-shots">
+    {% for other in related %}{{ tile(other) }}{% endfor %}
+  </div>
+  {% endif %}
 </div>
-{% endif %}
 {% endblock %}

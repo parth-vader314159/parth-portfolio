@@ -1,0 +1,215 @@
+{# ── The phone ───────────────────────────────────────────────────────────
+   A recreation of the device the work is shot on: its lock screen, then its
+   home screen. Both are decorative — the real navigation is the tab bar and
+   the links below the sequence — so the whole thing is hidden from assistive
+   tech and inert to the keyboard.
+
+   The wallpaper is the texture lifted out of the phone model's own screen
+   mesh, so when the camera pushes into the glass the picture does not change.
+
+   Two things here are true rather than drawn: the clock and the battery.
+   site.js fills .d-time, #d-secs, #d-date, #d-lock-date, #d-clock and every
+   .d-batt from the visitor's own device. #}
+
+{# ── the status bar, shared by both screens ───────────────────────────── #}
+{% macro statusbar(left_carrier=false) -%}
+<div class="st">
+  {%- if left_carrier -%}
+  <span class="num" id="d-carrier">Wi-Fi</span>
+  {%- else -%}
+  <span class="num d-time">--:--</span>
+  <span class="st-dot"></span>
+  {%- endif -%}
+  <span class="st-right">
+    {# starred (priority) mode #}
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"></path></svg>
+    {# muted #}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor"></path><path d="M16 9.5l5 5M21 9.5l-5 5"></path></svg>
+    {# Wi-Fi, with the band badge #}
+    <span class="st-wifi">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 19.2l-2.6-3.2a4.1 4.1 0 0 1 5.2 0zM4.4 10.1A12 12 0 0 1 19.6 10l-1.9 2.3a9 9 0 0 0-11.4.1zM7.1 13.5a7.7 7.7 0 0 1 9.8 0l-1.9 2.3a4.8 4.8 0 0 0-6 0z"></path></svg>
+      <b class="num">5</b>
+    </span>
+    {# mobile signal #}
+    <span class="st-sig"><span style="height:28%"></span><span style="height:50%"></span><span style="height:74%"></span><span style="height:100%"></span></span>
+    {# battery — filled from the device #}
+    <span class="st-batt d-batt" title="Battery">
+      <svg class="d-batt-bolt" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M13.5 2L4 14h6l-.5 8L20 10h-6z"></path></svg>
+      <span class="num d-batt-pct">--</span>
+    </span>
+  </span>
+</div>
+{%- endmacro %}
+
+{# An app icon. The glyph is the device's own, lifted out of a screenshot of
+   the home screen and painted as a mask so it sits on a live frosted plate
+   rather than on a frozen square of wallpaper. #}
+{% macro app(slug, label, id=none) -%}
+<span class="app"{% if id %} id="{{ id }}"{% endif %}>
+  <span class="app-art">
+    <i style="--g:url('{{ url_for('static', path='img/icons/' ~ slug ~ '.png') }}')"></i>
+  </span>
+  {%- if label %}<span class="app-name">{{ label }}</span>{% endif -%}
+</span>
+{%- endmacro %}
+
+{# ── the lock screen ──────────────────────────────────────────────────── #}
+<div class="scr scr--lock" id="scr-lock">
+  <span class="scr-wall">
+    <img src="{{ url_for('static', path='img/device-wall.webp') }}"
+         width="1278" height="2817" alt="" fetchpriority="high" decoding="async">
+  </span>
+
+  {{ statusbar(left_carrier=true) }}
+
+  <div class="lk-body">
+    <div class="lk-left">
+      <span class="lk-pad">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="10.5" width="14" height="10" rx="3"></rect>
+          <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"></path>
+        </svg>
+      </span>
+
+      {# The visitor's own time. #}
+      <span class="lk-clock num" id="d-clock">--:--</span>
+
+      <div class="lk-meta">
+        <span id="d-lock-date">Tue, Dec 8</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"></path>
+          <path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"></path>
+        </svg>
+        <span class="num">19°</span>
+      </div>
+    </div>
+
+    <div class="lk-widgets">
+      {# sleep score #}
+      <div class="lk-w lk-w--stack">
+        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round">
+          <path d="M6 27a15 15 0 1 1 28 0" opacity=".45"></path>
+          <path d="M6 27a15 15 0 0 1 6-12" stroke-width="4.6"></path>
+          <circle cx="15.5" cy="24" r="1.9" fill="currentColor" stroke="none"></circle>
+          <circle cx="24.5" cy="24" r="1.9" fill="currentColor" stroke="none"></circle>
+          <path d="M16.5 29.5h7" stroke-width="3"></path>
+        </svg>
+        <b class="num">67</b>
+      </div>
+
+      {# chance of rain #}
+      <div class="lk-w lk-w--stack">
+        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 20a14 14 0 0 1 28 0z" fill="currentColor" stroke="none"></path>
+          <path d="M20 20v11a4 4 0 0 1-8 0"></path>
+        </svg>
+        <b class="num">1%</b>
+      </div>
+
+      {# activity rings #}
+      <div class="lk-w">
+        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round">
+          <path d="M20 32.5S7 24.6 7 16.4A6.4 6.4 0 0 1 20 13a6.4 6.4 0 0 1 13 3.4c0 8.2-13 16.1-13 16.1z" stroke-width="2.6" opacity=".5"></path>
+          <path d="M20 28.4S11.2 23 11.2 17.4A4.4 4.4 0 0 1 20 15a4.4 4.4 0 0 1 8.8 2.4c0 5.6-8.8 11-8.8 11z" stroke-width="2.6" opacity=".75"></path>
+          <path d="M20 24.4s-5.4-3.3-5.4-6.7A2.7 2.7 0 0 1 20 16.2a2.7 2.7 0 0 1 5.4 1.5c0 3.4-5.4 6.7-5.4 6.7z" stroke-width="2.6"></path>
+        </svg>
+        <div class="lk-stats">
+          <span class="lk-stat">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 2.2c1.7 0 2.6 1.3 2.6 3.1 0 2-1 3.3-1 5 0 1.4.8 2.2.8 3.4 0 1.5-1.3 2.4-2.9 2.4S5.9 15.1 5.9 13c0-2.3 1-3.4 1-5.4 0-1.6-.6-2.3-.6-3.3 0-1.3.9-2.1 3-2.1zM7 18.6c1.6 0 2.8.5 3.9.5.8 0 1.3-.2 1.8-.2.6 0 .9.4.9 1 0 1.2-1.6 2-4.3 2-2.5 0-4-.8-4-2 0-.8.6-1.3 1.7-1.3zM16.8 7.4c1.4 0 2.1 1 2.1 2.5 0 1.7-.8 2.8-.8 4.3 0 1.1.6 1.8.6 2.8 0 1.2-1 2-2.4 2s-2.4-.9-2.4-2.6c0-1.9.8-2.8.8-4.5 0-1.3-.5-1.9-.5-2.7 0-1.1.8-1.8 2.6-1.8z"></path></svg>
+            <span class="num">9,256</span>
+          </span>
+          <span class="lk-stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"></circle><path d="M12 7.4V12l3.1 1.9"></path></svg>
+            <span class="num">93</span>
+          </span>
+          <span class="lk-stat">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.9 2c.4 3.2-1.4 4.4-2.6 5.9-1.3 1.5-2.6 3-2.6 5.6a6.3 6.3 0 0 0 12.6 0c0-4.3-3.4-6.2-4.6-9.2-.5 1.6-1.6 2.3-2.5 3.2.3-1.9.3-3.6-.3-5.5zM8.9 14.6c.2 1.8 1 2.7 2.1 3.6-1.9.2-3.6-1-3.9-2.7-.2-1.1.2-2.3 1-3.1-.1.8-.1 1.6.8 2.2z"></path></svg>
+            <span class="num">289</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lk-foot">
+    <span class="lk-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+        <path d="M3 8.5h3.6L8.3 6h7.4l1.7 2.5H21v10H3z"></path><circle cx="12" cy="13.2" r="3.4"></circle>
+      </svg>
+    </span>
+    <span class="lk-pill">
+      <i>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#2b2b2b" stroke-width="1.9" stroke-linecap="round">
+          <path d="M4 16.5h16M7 16.5a5 5 0 0 1 10 0M12 5v2.4M5.6 7.8l1.7 1.7M18.4 7.8l-1.7 1.7"></path>
+        </svg>
+      </i>
+      <span>Have a good day</span>
+    </span>
+    <span class="lk-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+        <path d="M8.5 3h7v3.2l-1.6 2v12.3h-3.8V8.2l-1.6-2z"></path><path d="M8.5 6.2h7"></path>
+      </svg>
+    </span>
+  </div>
+
+  <span class="scr-bar"></span>
+</div>
+
+{# ── the home screen ──────────────────────────────────────────────────── #}
+<div class="scr scr--home" id="scr-home">
+  <span class="scr-wall">
+    <img src="{{ url_for('static', path='img/device-wall.webp') }}"
+         width="1278" height="2817" alt="" loading="lazy" decoding="async">
+  </span>
+
+  {{ statusbar() }}
+
+  <div class="hm-body">
+    <div class="hm-clock">
+      <span class="hm-date" id="d-date">Tue, 8 Dec</span>
+      <span class="hm-time num" id="d-secs">--:--:--</span>
+    </div>
+
+    <span class="hm-gap"></span>
+
+    <div class="hm-right">
+      <div class="hm-grid">
+        {{ app('gallery', 'Gallery', id='d-gallery') }}
+        {{ app('chatgpt', 'ChatGPT') }}
+        {{ app('expertraw', 'Expert RAW') }}
+        {{ app('gemini', 'Gemini') }}
+        {{ app('claude', 'Claude') }}
+        {{ app('drive', 'Drive') }}
+        {{ app('maps', 'Maps') }}
+        {{ app('gmail', 'Gmail') }}
+        {{ app('gpay', 'GPay') }}
+        {{ app('photos', 'Photos') }}
+      </div>
+
+      {# The Google bar. Its logo is the one piece of colour on the screen,
+         exactly as on the device. #}
+      <div class="hm-search">
+        <svg class="g" viewBox="0 0 24 24">
+          <path fill="#4285f4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.6z"></path>
+          <path fill="#34a853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9a7 7 0 0 1-10.4-3.6H1.7v3A11.5 11.5 0 0 0 12 23.5z"></path>
+          <path fill="#fbbc05" d="M5.5 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.7a11.5 11.5 0 0 0 0 10.4z"></path>
+          <path fill="#ea4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.7 6.8l3.8 3a6.9 6.9 0 0 1 6.5-4.7z"></path>
+        </svg>
+        <span class="sp"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.6" cy="10.6" r="6.4"></circle><path d="M19.6 19.6l-4.4-4.4"></path><path d="M18.4 2.6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="currentColor" stroke="none"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="2.6" width="6" height="11.2" rx="3"></rect><path d="M5.2 11.4a6.8 6.8 0 0 0 13.6 0M12 18.2v3.2"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 8.6V5.4a2 2 0 0 1 2-2h3.2M15.4 3.4h3.2a2 2 0 0 1 2 2v3.2M20.6 15.4v3.2a2 2 0 0 1-2 2h-3.2M8.6 20.6H5.4a2 2 0 0 1-2-2v-3.2"></path><circle cx="12" cy="12" r="3.2"></circle></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="hm-dock">
+    {{ app('phone', none) }}
+    {{ app('calculator', none) }}
+    {{ app('camera', none) }}
+    {{ app('spotify', none) }}
+    {{ app('whatsapp', none) }}
+  </div>
+
+  <span class="scr-bar"></span>
+</div>

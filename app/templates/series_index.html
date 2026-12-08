@@ -1,61 +1,35 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate, thumb with context %}
-{% block title %}Series — {{ site.name }}{% endblock %}
+{% from "_macros.html" import album with context %}
+{% block title %}Albums — {{ site.name }}{% endblock %}
 {% block description %}Bodies of work: {{ series_list|map(attribute='title')|join(', ') }}.{% endblock %}
 
 {% block content %}
-{# ── Series contents — artboard 2d ───────────────────────────────────────── #}
-<div class="page-head">
-  <div>
-    <span class="pp-kick">Contents — {{ series_list|length|spell_count }} series</span>
-    <h1 class="display-md">Bodies of work</h1>
-  </div>
+{# The Gallery's "Essential albums" screen. Albums are Series underneath —
+   the model, the table and the /series URLs are unchanged. #}
+<div class="u-sec">
+  <h1>Essential albums</h1>
+  {% if series_list %}<a class="u-more" href="{{ url_for('archive') }}">View all</a>{% endif %}
 </div>
 
-{% if series_list %}
-<div class="series-table">
-  {% for s in series_list %}
-  <a class="series-row {% if opened and opened.id == s.id %}series-row--active{% endif %}"
-     href="{{ url_for('series_detail', slug=s.slug) }}">
-    <span class="idx pp-num">{{ '%02d'|format(loop.index) }}</span>
-    <h2>{{ s.title }}</h2>
-    <span class="pp-kick pp-kick--dim cat">{{ s.category_note or s.category.label }}</span>
-    <span class="pp-num year">{{ s.year }} · {{ s.photo_count }}</span>
-    <span class="series-thumbs">
-      {% for photo in s.thumbs %}{{ thumb(photo) }}{% endfor %}
-    </span>
-  </a>
-  {% endfor %}
-</div>
-{% else %}
-<div class="state" style="padding:64px var(--pad)">
-  <h2>No series published yet</h2>
-  <p>Bodies of work appear here once they have frames in them.</p>
-  <a class="btn btn-ghost" href="{{ url_for('archive') }}">Browse the archive</a>
-</div>
-{% endif %}
-
-{# ── A series opened, one screen down ────────────────────────────────────── #}
-{% if opened %}
-<div class="series-open" id="opened">
-  <div>
-    <span class="pp-kick">Series {{ '%02d'|format(opened_index) }} — {{ opened.photo_count }} frame{{ '' if opened.photo_count == 1 else 's' }}</span>
-    {# h2, not h1 — "Bodies of work" above is the page heading. #}
-    <h2 class="display-md">{{ opened.title }}</h2>
+<div class="u-body">
+  {% if series_list %}
+  <div class="u-albums">
+    {% for s in series_list %}{{ album(s) }}{% endfor %}
   </div>
-  {% if opened.summary %}<p>{{ opened.summary }}</p>{% endif %}
+
+  <div class="u-card" style="margin-top:26px;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">
+    <div>
+      <span style="display:block;font:500 16px var(--font-body);letter-spacing:-.016em">Shot on a phone, all of it</span>
+      <span style="display:block;margin-top:5px;font:400 13.5px/1.55 var(--font-body);color:var(--u-dim);max-width:46ch">No camera, no kit to choose from. Borrowed bodies when someone would lend me one — everything else is this.</span>
+    </div>
+    <a class="u-chip push" href="{{ url_for('about') }}">Read the story</a>
+  </div>
+  {% else %}
+  <div class="u-card" style="padding:clamp(22px,3vw,32px)">
+    <h2 style="font:600 clamp(19px,2.3vw,24px)/1.14 var(--font-body);letter-spacing:-.018em;margin:0">No albums published yet</h2>
+    <p style="font:400 14.5px/1.68 var(--font-body);color:var(--u-dim);margin:10px 0 20px;max-width:52ch">Albums appear here once they have pictures in them.</p>
+    <a class="u-fill" href="{{ url_for('archive') }}" style="display:inline-block">Browse the archive</a>
+  </div>
+  {% endif %}
 </div>
-{{ plate(opened_cover, sizes="100vw", classes="series-open-plate", placeholder="Series opening frame") }}
-{% if opened_plates %}
-<div class="series-plates">
-  {% for photo in opened_plates %}
-    {{ plate(photo, sizes="(max-width:640px) 50vw, 33vw", classes="reveal") }}
-  {% endfor %}
-</div>
-{% endif %}
-<div class="archive-foot">
-  <span class="pp-kick pp-num">{{ opened.title }} — {{ opened.photo_count }} frames</span>
-  <a class="btn btn-ghost" href="{{ url_for('series_detail', slug=opened.slug) }}">Open the full series →</a>
-</div>
-{% endif %}
 {% endblock %}

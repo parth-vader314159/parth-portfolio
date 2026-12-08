@@ -1,0 +1,38 @@
+{# The "more" sheet behind the header's ⋮ button. A <dialog>, so Esc and
+   focus trapping come from the platform rather than from script. #}
+<dialog class="menu" id="menu" aria-label="Navigation">
+  <div class="menu-head">
+    <span class="lbl" style="color:var(--u-dim);font-size:10.5px">Parth Sharma</span>
+    <button type="button" class="u-round push" id="menu-close" aria-label="Close">
+      <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="menu-body">
+    <div class="u-card" style="padding:4px 20px 8px">
+      {% for item in menu_links %}
+      <a class="menu-link u-row" href="{{ item.href }}"
+         style="grid-template-columns:minmax(0,1fr) auto;animation-delay:{{ loop.index0 * 0.04 }}s">
+        <span class="t">{{ item.label }}</span>
+        <span class="num lbl" style="color:var(--u-dim);font-size:10.5px">{{ item.meta }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div>
+      <span class="lbl" style="color:var(--u-dim);font-size:10.5px">Latest picture</span>
+      {% if menu_photo %}
+      <a class="u-thumb" href="{{ url_for('photo_detail', slug=menu_photo.slug) }}"
+         style="aspect-ratio:4/3;margin-top:12px;border-radius:22px;background:{{ menu_photo.placeholder_color }}">
+        <img src="{{ menu_photo.src }}" width="{{ menu_photo.width }}" height="{{ menu_photo.height }}"
+             alt="{{ menu_photo.caption or menu_photo.title }}" loading="lazy" decoding="async">
+      </a>
+      <p style="font:400 14.5px/1.6 var(--font-body);letter-spacing:-.012em;margin:14px 0 0;color:var(--u-dim)">
+        {{ menu_photo.title }}{% if menu_photo.series_title %} — from “{{ menu_photo.series_title }}”{% endif %}.
+      </p>
+      {% else %}
+      <div class="u-card" style="aspect-ratio:4/3;margin-top:12px;display:grid;place-items:center;color:var(--u-dim);font:500 11px var(--font-heading);letter-spacing:.16em;text-transform:uppercase">No pictures yet</div>
+      {% endif %}
+    </div>
+  </div>
+</dialog>

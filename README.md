@@ -166,26 +166,70 @@ Before going live:
 
 ---
 
-## Deploying to Render
+## Deploying (free)
 
-`render.yaml` is a Blueprint that creates the web service and a Postgres
-database together.
+Three free accounts, none of which expire, and nothing of value stored on
+Render. That split is forced: Render gives a web service away but takes the
+durable parts back — a free web service has no persistent disk and rebuilds
+its filesystem on every deploy, and a free Render Postgres is **deleted 30
+days** after it is created.
 
-### One-time setup
+| What | Where | Free allowance |
+| --- | --- | --- |
+| The app | [Render](https://render.com) | sleeps after 15 min idle, ~1 min to wake |
+| The database | [Neon](https://neon.com) Postgres | 1 GB, no expiry |
+| The photographs | [Cloudflare R2](https://developers.cloudflare.com/r2/) | 10 GB, no egress charges |
 
-1. Push this repo to GitHub.
-2. Render dashboard → **New → Blueprint** → pick the repo → **Apply**.
-   This creates `parth-portfolio` (web) and `parth-portfolio-db` (Postgres),
-   wires `DATABASE_URL`, and generates `SECRET_KEY`.
-3. The first build runs `alembic upgrade head`, so the schema is created
-   automatically. It also runs `python -m app.bootstrap`, which does nothing
-   yet because no admin credentials are set.
-4. To create your admin login: service → **Environment** → set
-   `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters) → **Save**, which
-   triggers a redeploy. The build log will print `bootstrap: created admin …`.
+`render.yaml` is a Blueprint describing the web service only. The database
+and the bucket are created by hand, once, and pasted into its environment.
+
+### 1. The database — Neon
+
+1. [neon.com](https://neon.com) → new project, region closest to you.
+2. Copy the connection string. Take the **pooled** host — it has `-pooler`
+   in the hostname — and keep the `?sslmode=require` on the end.
+
+`postgres://…` is what providers hand out and SQLAlchemy 2.0 rejects it;
+`app/config.py` rewrites it to `postgresql+psycopg://…` on the way in, so
+paste it as-is.
+
+### 2. The photographs — Cloudflare R2
+
+1. Cloudflare dashboard → **R2** → **Create bucket**. R2 asks for a card to
+   enable it even though the first 10 GB are free.
+2. Bucket → **Settings** → **Public access**: either enable the `r2.dev`
+   development URL or attach a custom domain. Copy whichever hostname you
+   end up with — that is `S3_PUBLIC_BASE_URL`, and `<img src>` points at it,
+   so it has to be readable without credentials.
+3. R2 → **Manage API tokens** → **Create API token**, permission **Object
+   Read & Write**, scoped to this bucket. Copy the Access Key ID, the Secret
+   Access Key, and the S3 endpoint
+   (`https://<account-id>.r2.cloudflarestorage.com`).
+
+### 3. The app — Render
+
+1. Render dashboard → **New → Blueprint** → pick this repo → **Apply**.
+2. It will stop and ask for the variables marked `sync: false`. Fill in
+   `DATABASE_URL` from step 1 and the five `S3_*` values from step 2.
+3. The first build runs `alembic upgrade head`, creating the schema, then
+   `python -m app.bootstrap`, which does nothing yet.
+4. To create your admin login: service → **Environment** → set `ADMIN_EMAIL`
+   and `ADMIN_PASSWORD` (10+ characters) → **Save**, which redeploys. The
+   build log prints `bootstrap: created admin …`.
 5. **Delete `ADMIN_PASSWORD`** from the environment. `app.bootstrap` is
    idempotent, so later deploys leave the account alone.
-6. Sign in at `https://<your-service>.onrender.com/admin` and upload your work.
+6. Sign in at `https://<your-service>.onrender.com/admin` and upload your
+   photographs.
+
+### What the free tier actually costs you
+
+The service sleeps after 15 minutes without traffic, and the first request
+afterwards waits roughly a minute for it to wake. Photographs are served
+from R2's own hostname rather than through the app, so once a page is open
+its images load at full speed regardless.
+
+Neon's compute also suspends after 5 minutes idle, but it resumes in
+milliseconds — you will not notice it.
 
 ### After attaching a custom domain
 
@@ -194,34 +238,18 @@ Canonical URLs, OG tags and `sitemap.xml` are built from it, so leaving the
 `onrender.com` default will point search engines and link previews at the
 wrong host.
 
-### Uploads and the free tier — read this
+### Where uploads go
 
-Render's filesystem is ephemeral. `render.yaml` declares a 5 GB **disk**
-mounted at `/app/media` so photographs survive deploys.
-
-- **Disks are a paid feature** and pin the service to a single instance.
-- **On the free tier, delete the `disk:` block.** The site runs fine, but
-  every photograph uploaded through `/admin` is lost on the next deploy,
-  restart, or spin-down.
-- To scale beyond one instance, move media to S3 or Cloudflare R2 and adapt
-  `app/services/images.py` — it is the only module that touches the
-  filesystem, so that is the one place to change.
-
-Also note the free tier **spins down after inactivity**; the first request
-afterwards takes ~30–60 seconds.
-
-### Postgres URL format
-
-Render hands out `postgres://…`, which SQLAlchemy 2.0 rejects. `app/config.py`
-rewrites it to `postgresql+psycopg://…` automatically — you can paste the
-connection string as-is.
+`app/services/storage.py` is the only module that knows. Leave `S3_BUCKET`
+empty and it writes under `MEDIA_DIR`, served by the app's own `/media`
+mount — that is what local development and the tests use. Set `S3_BUCKET`
+and the same calls go to the bucket instead, and the `/media` mount is not
+registered at all.
 
 ### Seeding placeholder content in production
 
 Not recommended: `python -m app.seed` would add 33 synthetic plates to your
-live site. Upload real photographs through `/admin` instead. If you do want
-the five series scaffolded without images, run `python -m app.seed --no-photos`
-from the Render Shell (paid plans only).
+live site. Upload real photographs through `/admin` instead.
 
 ---
 

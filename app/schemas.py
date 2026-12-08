@@ -25,6 +25,7 @@ class PhotoOut(BaseModel):
     category: Category
     caption: str | None = None
     location: str | None = None
+    exposure: str | None = None
     width: int
     height: int
     placeholder_color: str
@@ -37,6 +38,10 @@ class PhotoOut(BaseModel):
     full: str = ""
     # "Category · Location" strap, filled by the API for client-side rendering.
     meta: str = ""
+    # Shown in the viewer's footer. Derived, not stored.
+    subject: str = ""
+    year: int | None = None
+    series_title: str | None = None
 
 
 class PhotoPage(BaseModel):

@@ -1,92 +1,214 @@
-/* Parth Sharma Photography — progressive enhancement.
+/* Parth Sharma Photography — progressive enhancement for the v5 canvas.
  *
- * Every behaviour here has a server-rendered fallback: the filter chips and
- * "Load more" are real links, the contact form is a real POST, and the plates
- * are real anchors to a photo page. With JS off the site still works; with it
- * on, the same actions happen without a reload.
+ * Every behaviour here has a server-rendered fallback: the filter links and
+ * "Load more" are real links, the contact form is a real POST, the plates are
+ * real anchors to a photo page, the tab bar is plain links, and the menu is a
+ * <dialog>. The home page's opening sequence is pure decoration. With JS off the site still works; with it on, the
+ * same actions happen without a reload.
  */
 (function () {
   "use strict";
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* initStage publishes the camera here once the model is up, so the
+     opening sequence can push in without owning any of the 3D. */
+  var stageCtl = null;
+
   function on(el, evt, fn, opts) { if (el) el.addEventListener(evt, fn, opts); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
-  /* ---------------------------------------------------------------- nav --- */
-  function initNav() {
-    var burger = $("#nav-burger");
-    var links = $("#nav-links");
-    if (!burger || !links) return;
+  /* ----------------------------------------------------------- progress --- */
+  function initProgress() {
+    var bar = $("#prog");
+    var hero = $("#hero-copy");
+    if (!bar) return;
 
-    function close() {
-      burger.setAttribute("aria-expanded", "false");
-      links.classList.remove("is-open");
-    }
-
-    on(burger, "click", function () {
-      var open = burger.getAttribute("aria-expanded") === "true";
-      burger.setAttribute("aria-expanded", String(!open));
-      links.classList.toggle("is-open", !open);
-    });
-
-    on(document, "keydown", function (e) {
-      if (e.key === "Escape" && burger.getAttribute("aria-expanded") === "true") {
-        close();
-        burger.focus();
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var doc = document.documentElement;
+      var max = doc.scrollHeight - doc.clientHeight;
+      bar.style.width = (max > 0 ? (doc.scrollTop / max) * 100 : 0) + "%";
+      // The hero copy drifts a little slower than the page.
+      if (hero && !reduceMotion) {
+        hero.style.transform = "translateY(" + Math.min(doc.scrollTop * 0.24, 160) + "px)";
       }
-    });
-
-    on(document, "click", function (e) {
-      if (burger.getAttribute("aria-expanded") !== "true") return;
-      if (!links.contains(e.target) && !burger.contains(e.target)) close();
-    });
-
-    // Reset when the menu stops being a drawer.
-    var mq = window.matchMedia("(min-width: 901px)");
-    var onChange = function (e) { if (e.matches) close(); };
-    if (mq.addEventListener) mq.addEventListener("change", onChange);
-    else if (mq.addListener) mq.addListener(onChange);
+    }
+    on(window, "scroll", function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    }, { passive: true });
+    update();
   }
 
-  /* ------------------------------------------------------------- reveal --- */
-  function initReveal() {
-    var targets = $$(".reveal");
-    if (!targets.length) return;
-    if (reduceMotion || !("IntersectionObserver" in window)) {
-      targets.forEach(function (el) { el.classList.add("is-in"); });
-      return;
+  /* ------------------------------------------------- reveal + count-up --- */
+  function countUp(el, to) {
+    if (reduceMotion || !to) { return; }
+    var pad = el.textContent.trim().length > 1 && to < 100;
+    var t0 = performance.now();
+    var dur = 1100;
+    function tick(now) {
+      var k = Math.min((now - t0) / dur, 1);
+      var eased = 1 - Math.pow(1 - k, 3);
+      var v = Math.round(to * eased);
+      el.textContent = pad ? String(v).padStart(2, "0") : String(v);
+      if (k < 1) requestAnimationFrame(tick);
     }
+    requestAnimationFrame(tick);
+  }
+
+  function initReveal() {
+    var targets = $$("[data-reveal],[data-reveal-wipe],[data-count]");
+    if (!targets.length) return null;
+
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      targets.forEach(function (el) { el.classList.add("in"); });
+      return { observe: function () {} };
+    }
+
+    var seen = 0;
+
+    function reveal(el) {
+      if (el.classList.contains("in")) return;
+      if (!el.style.animationDelay) {
+        el.style.animationDelay = (seen++ % 6) * 0.07 + "s";
+      }
+      el.classList.add("in");
+      if (el.dataset.count && !el.dataset.counted) {
+        el.dataset.counted = "1";
+        countUp(el, parseInt(el.dataset.count, 10));
+      }
+      io.unobserve(el);
+    }
+
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-in");
-        io.unobserve(entry.target);
+        if (entry.isIntersecting) reveal(entry.target);
       });
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 });
+
+    /* A jump — End, an in-page anchor, a restored scroll position — moves past
+       elements without ever intersecting them, which would strand them at
+       opacity 0. Sweep anything at or above the fold on every scroll. */
+    var sweeping = false;
+    function sweep() {
+      sweeping = false;
+      var fold = window.innerHeight * 0.95;
+      $$("[data-reveal]:not(.in),[data-reveal-wipe]:not(.in),[data-count]:not(.in)")
+        .forEach(function (el) {
+          if (el.getBoundingClientRect().top < fold) reveal(el);
+        });
+    }
+    on(window, "scroll", function () {
+      if (sweeping) return;
+      sweeping = true;
+      requestAnimationFrame(sweep);
+    }, { passive: true });
+
     targets.forEach(function (el) { io.observe(el); });
-    return io;
+    sweep();
+
+    return {
+      observe: function (root) {
+        $$("[data-reveal],[data-reveal-wipe]", root).forEach(function (el) {
+          if (!el.classList.contains("in")) io.observe(el);
+        });
+        sweep();
+      }
+    };
   }
 
-  /* ----------------------------------------------------------- lightbox --- */
+  /* -------------------------------------------------------------- menu --- */
+  function initMenu() {
+    var dialog = $("#menu");
+    var open = $("#menu-open");
+    var close = $("#menu-close");
+    if (!dialog || !open) return;
+    if (typeof dialog.showModal !== "function") { open.hidden = true; return; }
+
+    on(open, "click", function () {
+      dialog.showModal();
+      open.setAttribute("aria-expanded", "true");
+    });
+    on(close, "click", function () { dialog.close(); });
+    on(dialog, "close", function () {
+      open.setAttribute("aria-expanded", "false");
+      open.focus();
+    });
+    // Clicking the ground (not a link) dismisses.
+    on(dialog, "click", function (e) {
+      if (e.target === dialog) dialog.close();
+    });
+  }
+
+  /* ---------------------------------------------------------- lightbox --- */
   function initLightbox() {
     var dialog = $("#lightbox");
-    if (!dialog || typeof dialog.showModal !== "function") return;
+    if (!dialog || typeof dialog.showModal !== "function") return null;
 
-    var img = $("#lightbox-img");
-    var titleEl = $("#lightbox-title");
-    var metaEl = $("#lightbox-meta");
-    var countEl = $("#lightbox-count");
+    var img = $("#lb-img");
+    var pos = $("#lb-pos");
+    var title = $("#lb-title");
+    var subject = $("#lb-subject");
+    var year = $("#lb-year");
+    var exposure = $("#lb-exposure");
+    var exposureCell = $("#lb-exposure-cell");
+    var seriesEl = $("#lb-series");
+    var strip = $("#lb-strip");
     var prevBtn = $("[data-lightbox-prev]");
     var nextBtn = $("[data-lightbox-next]");
+
     var plates = [];
     var index = 0;
     var lastFocus = null;
     var previousUrl = location.pathname + location.search;
 
-    function collect() {
-      plates = $$("[data-lightbox]");
+    function collect() { plates = $$("[data-lightbox]"); stripBuilt = false; }
+
+    var stripBuilt = false;
+
+    /* The strip mirrors the frames on the page behind the viewer. Rebuilt
+       only when that set changes, so stepping through costs nothing. */
+    function buildStrip() {
+      if (!strip || stripBuilt) return;
+      strip.innerHTML = "";
+      plates.forEach(function (el, i) {
+        var thumb = el.querySelector("img");
+        if (!thumb) return;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.tabIndex = -1;
+        var im = document.createElement("img");
+        im.src = thumb.currentSrc || thumb.src;
+        im.alt = "";
+        im.loading = "lazy";
+        im.decoding = "async";
+        b.appendChild(im);
+        b.addEventListener("click", function () { index = i; render(); });
+        strip.appendChild(b);
+      });
+      stripBuilt = true;
+    }
+
+    function markStrip() {
+      if (!strip) return;
+      var kids = strip.children;
+      for (var i = 0; i < kids.length; i++) {
+        if (i === index) kids[i].setAttribute("aria-current", "true");
+        else kids[i].removeAttribute("aria-current");
+      }
+      var active = kids[index];
+      if (active && active.scrollIntoView) {
+        active.scrollIntoView({ block: "nearest", inline: "center",
+                                behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    }
+
+    function text(el, value, fallback) {
+      if (el) el.textContent = value || fallback || "";
     }
 
     function render() {
@@ -94,18 +216,28 @@
       if (!el) return;
       img.src = el.getAttribute("data-full");
       img.alt = el.getAttribute("data-caption") || el.getAttribute("data-title") || "";
-      titleEl.textContent = el.getAttribute("data-title") || "";
-      metaEl.textContent = el.getAttribute("data-meta") || "";
-      countEl.textContent = (index + 1) + " / " + plates.length;
+      // v5 counts plainly — "3 / 12", not the Modernist "03 / 12".
+      text(pos, (index + 1) + " / " + plates.length);
+      text(title, el.getAttribute("data-title"));
+      text(subject, el.getAttribute("data-subject"), "—");
+      text(year, el.getAttribute("data-year"), "—");
+      text(seriesEl, el.getAttribute("data-series"), "—");
+      var exp = el.getAttribute("data-exposure");
+      text(exposure, exp, "—");
+      // The canvas shows four facts; hide the cell when there is no reading.
+      if (exposureCell) exposureCell.hidden = !exp;
       prevBtn.hidden = plates.length < 2;
       nextBtn.hidden = plates.length < 2;
+      buildStrip();
+      markStrip();
+      if (strip) strip.hidden = plates.length < 2;
       // Keep the address bar honest so a copied URL lands on the photo page.
       try {
         history.replaceState({ lightbox: true }, "", el.getAttribute("href"));
       } catch (err) { /* non-fatal */ }
     }
 
-    function open(el) {
+    function openAt(el) {
       collect();
       index = plates.indexOf(el);
       if (index < 0) index = 0;
@@ -127,7 +259,7 @@
       // Let modified clicks open the photo page in a new tab as usual.
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
-      open(el);
+      openAt(el);
     });
 
     on(prevBtn, "click", function () { step(-1); });
@@ -141,9 +273,8 @@
       if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     });
 
-    // Click the surround (not the photo or the chrome) to dismiss.
     on(dialog, "click", function (e) {
-      if (e.target === dialog || e.target.classList.contains("lightbox-stage")) dialog.close();
+      if (e.target === dialog || e.target.classList.contains("lb-stage")) dialog.close();
     });
 
     on(dialog, "close", function () {
@@ -154,12 +285,13 @@
     return { collect: collect };
   }
 
-  /* ------------------------------------------------------------ archive --- */
-  function initArchive(lightbox, revealObserver) {
+  /* ----------------------------------------------------------- archive --- */
+  function initArchive(lightbox, reveal) {
     var grid = $("#archive-grid");
     if (!grid) return;
 
     var countEl = $("#archive-count");
+    var loadedEl = $("#archive-loaded");
     var loadMore = $("#load-more");
     var filterBar = $("#filter-bar");
 
@@ -168,27 +300,33 @@
       grid.setAttribute("aria-busy", String(busy));
     }
 
-    function plateMarkup(photo) {
-      var caption = photo.caption || photo.title;
-      return (
-        '<a class="pp-plate archive-cell reveal is-in" href="/photo/' + photo.slug + '"' +
-        ' data-lightbox data-slug="' + escapeAttr(photo.slug) + '"' +
-        ' data-full="' + escapeAttr(photo.full) + '"' +
-        ' data-title="' + escapeAttr(photo.title) + '"' +
-        ' data-caption="' + escapeAttr(photo.caption || "") + '"' +
-        ' data-meta="' + escapeAttr(photo.meta) + '"' +
-        ' style="background:' + escapeAttr(photo.placeholder_color) + '"' +
-        ' aria-label="Open ' + escapeAttr(photo.title) + '">' +
-        '<img src="' + escapeAttr(photo.src) + '" srcset="' + escapeAttr(photo.srcset) + '"' +
-        ' sizes="(max-width:900px) 50vw, 25vw" width="' + photo.width + '" height="' + photo.height + '"' +
-        ' alt="' + escapeAttr(caption) + '" loading="lazy" decoding="async"></a>'
-      );
-    }
-
-    function escapeAttr(value) {
+    function esc(value) {
       return String(value == null ? "" : value)
         .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
         .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    /* Mirrors the `tile` macro in _macros.html. Keep the two in step: the
+       first page is server-rendered and every page after this is not. */
+    function tileMarkup(photo) {
+      var caption = photo.caption || photo.title;
+      return (
+        '<a class="u-thumb" href="/photo/' + esc(photo.slug) + '"' +
+        ' data-lightbox data-slug="' + esc(photo.slug) + '"' +
+        ' data-full="' + esc(photo.full) + '"' +
+        ' data-title="' + esc(photo.title) + '"' +
+        ' data-caption="' + esc(photo.caption || "") + '"' +
+        ' data-subject="' + esc(photo.subject || "") + '"' +
+        ' data-year="' + esc(photo.year || "") + '"' +
+        ' data-exposure="' + esc(photo.exposure || "") + '"' +
+        ' data-series="' + esc(photo.series_title || "") + '"' +
+        ' style="background:' + esc(photo.placeholder_color) + '"' +
+        ' aria-label="Open ' + esc(photo.title) + '">' +
+        '<img src="' + esc(photo.src) + '" srcset="' + esc(photo.srcset) + '"' +
+        ' sizes="(max-width:560px) 50vw, 20vw"' +
+        ' width="' + photo.width + '" height="' + photo.height + '"' +
+        ' alt="' + esc(caption) + '" loading="lazy" decoding="async"></a>'
+      );
     }
 
     function apiUrl(category, offset, limit) {
@@ -201,31 +339,35 @@
 
     function renderEmpty(category) {
       grid.innerHTML =
-        '<div class="state"><h2>Nothing here yet</h2><p>No ' +
-        (category ? escapeAttr(category) + " " : "") +
-        "frames are published.</p>" +
-        (category ? '<a class="btn btn-ghost" href="/archive">Show everything</a>' : "") +
+        '<div class="u-card" style="grid-column:1/-1;padding:clamp(22px,3vw,32px)">' +
+        '<h2 style="font:600 clamp(19px,2.3vw,24px)/1.14 var(--font-body);letter-spacing:-.018em;margin:0">Nothing here yet</h2>' +
+        '<p style="font:400 14.5px/1.68 var(--font-body);color:var(--u-dim);margin:10px 0 20px;max-width:52ch">No ' +
+        (category ? esc(category) + " " : "") +
+        "pictures are published.</p>" +
+        (category ? '<a class="u-fill" href="/archive" style="display:inline-block">Show everything</a>' : "") +
         "</div>";
     }
 
-    function markFeature() {
-      // The canvas promotes the fifth cell of the grid to a 2×2 feature.
-      $$(".archive-cell", grid).forEach(function (cell, i) {
-        cell.classList.toggle("archive-cell--feature", i === 4);
-      });
-    }
+    /* The label of the filter in force, so "Load more" can keep naming it. */
+    var activeLabel = null;
 
     function afterRender(page) {
-      markFeature();
-      if (countEl) countEl.textContent = "Showing " + $$(".archive-cell", grid).length + " of " + page.total;
+      var shown = $$(".u-thumb", grid).length;
+      if (countEl) {
+        countEl.textContent = activeLabel
+          ? "Showing " + shown + " — " + activeLabel
+          : "Showing " + shown + " of " + page.total;
+      }
+      if (loadedEl) loadedEl.textContent = shown + " loaded";
       if (loadMore) {
         loadMore.hidden = !page.has_more;
-        loadMore.setAttribute("data-next-offset", String(page.offset + page.items.length));
+        var next = page.offset + page.items.length;
+        loadMore.setAttribute("data-next-offset", String(next));
         var current = grid.getAttribute("data-category");
-        loadMore.href = "/archive?" + (current ? "category=" + current + "&" : "") +
-          "offset=" + (page.offset + page.items.length);
+        loadMore.href = "/archive?" + (current ? "category=" + current + "&" : "") + "offset=" + next;
       }
       if (lightbox) lightbox.collect();
+      if (reveal) reveal.observe(grid);
     }
 
     function load(category, offset, append) {
@@ -240,9 +382,9 @@
         .then(function (page) {
           if (!append) {
             if (!page.items.length) { renderEmpty(category); afterRender(page); return; }
-            grid.innerHTML = page.items.map(plateMarkup).join("");
+            grid.innerHTML = page.items.map(tileMarkup).join("");
           } else {
-            grid.insertAdjacentHTML("beforeend", page.items.map(plateMarkup).join(""));
+            grid.insertAdjacentHTML("beforeend", page.items.map(tileMarkup).join(""));
           }
           afterRender(page);
         })
@@ -261,12 +403,12 @@
         var value = chip.getAttribute("data-filter");
         var category = value === "all" ? "" : value;
         $$("[data-filter]", filterBar).forEach(function (c) {
-          c.setAttribute("aria-pressed", String(c === chip));
           if (c === chip) c.setAttribute("aria-current", "true");
           else c.removeAttribute("aria-current");
         });
         grid.setAttribute("data-category", category);
         try { history.pushState({ category: category }, "", chip.getAttribute("href")); } catch (err) { /* non-fatal */ }
+        activeLabel = category ? chip.textContent.trim() : null;
         load(category, 0, false);
       });
     }
@@ -276,33 +418,30 @@
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
         var offset = parseInt(loadMore.getAttribute("data-next-offset"), 10) || 0;
-        loadMore.disabled = true;
         loadMore.textContent = "Loading…";
         load(grid.getAttribute("data-category"), offset, true).finally(function () {
-          loadMore.disabled = false;
           loadMore.textContent = "Load more";
         });
       });
     }
 
     on(window, "popstate", function () {
+      if (!$("#archive-grid")) return;
       var params = new URLSearchParams(location.search);
       var category = params.get("category") || "";
-      if (!$("#archive-grid")) return;
       grid.setAttribute("data-category", category);
       if (filterBar) {
         $$("[data-filter]", filterBar).forEach(function (c) {
           var match = (c.getAttribute("data-filter") === "all" ? "" : c.getAttribute("data-filter")) === category;
-          c.setAttribute("aria-pressed", String(match));
+          if (match) c.setAttribute("aria-current", "true");
+          else c.removeAttribute("aria-current");
         });
       }
       load(category, 0, false);
     });
-
-    markFeature();
   }
 
-  /* -------------------------------------------------------- shoot types --- */
+  /* -------------------------------------------------------- shoot type --- */
   function initShootType() {
     var group = $("#shoot-type");
     var hidden = $("#shoot-type-value");
@@ -311,10 +450,13 @@
 
     function select(btn) {
       options.forEach(function (o) {
-        var on_ = o === btn;
-        o.setAttribute("aria-checked", String(on_));
-        o.setAttribute("aria-pressed", String(on_));
-        o.tabIndex = on_ ? 0 : -1;
+        var isOn = o === btn;
+        o.setAttribute("aria-checked", String(isOn));
+        /* aria-checked carries the semantics; .u-chip paints the selected
+           chip off aria-current, so both have to move together. */
+        if (isOn) o.setAttribute("aria-current", "true");
+        else o.removeAttribute("aria-current");
+        o.tabIndex = isOn ? 0 : -1;
       });
       hidden.value = btn.getAttribute("data-value");
     }
@@ -428,8 +570,8 @@
         .then(function (res) {
           if (res.ok) {
             var email = form.elements.email.value;
-            var note = document.createElement("div");
-            note.className = "form-note form-note--ok span-2";
+            var note = document.createElement("p");
+            note.className = "u-note u-note--ok";
             note.setAttribute("role", "status");
             note.innerHTML = "<b>Brief received.</b> I'll reply to " + email.replace(/[<>&"]/g, "") + " within two days.";
             form.reset();
@@ -463,13 +605,776 @@
     });
   }
 
+  /* ------------------------------------------------------------- stage --- */
+  /* The phone everything is shot on, draggable. Entirely optional: if WebGL
+     or the module fails, the hint says so and the rest of the page is fine. */
+  function initStage() {
+    var canvas = $("#stage");
+    if (!canvas) return;
+    var hint = $("#stage-hint");
+
+    function fail(message) {
+      canvas.style.display = "none";
+      if (hint) hint.textContent = message;
+    }
+
+    // Don't spend a GL context on someone who asked for less motion.
+    if (reduceMotion) { fail("Static view — motion reduced"); return; }
+
+    var io = new IntersectionObserver(function (entries, self) {
+      if (!entries.some(function (e) { return e.isIntersecting; })) return;
+      self.disconnect();
+      start();
+    }, { rootMargin: "200px" });
+    io.observe(canvas);
+
+    function start() {
+      var threeUrl = canvas.getAttribute("data-three");
+      var loaderUrl = canvas.getAttribute("data-loader");
+      var modelUrl = canvas.getAttribute("data-model");
+
+      Promise.all([import(threeUrl), import(loaderUrl)])
+        .then(function (mods) { build(mods[0], mods[1].GLTFLoader, modelUrl); })
+        .catch(function (err) {
+          console.error("stage: module load failed", err);
+          fail("Static view — 3D unavailable");
+        });
+    }
+
+    function build(THREE, GLTFLoader, modelUrl) {
+      var host = canvas.parentElement;
+      var renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      } catch (err) {
+        console.error("stage: no WebGL", err);
+        fail("Static view — 3D unavailable");
+        return;
+      }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+
+      var scene = new THREE.Scene();
+      var cam = new THREE.PerspectiveCamera(34, 1, 0.05, 20);
+      cam.position.set(0.3, 0.21, 0.38);
+      cam.lookAt(0, 0.073, 0);
+
+      var body = new THREE.Group();
+      body.name = "phone";
+      scene.add(body);
+
+      var shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.ShadowMaterial({ opacity: 0.42 })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = 0.0005;
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+
+      scene.add(new THREE.HemisphereLight(0x9aa7b3, 0x111110, 0.9));
+      var key = new THREE.DirectionalLight(0xffffff, 2.5);
+      key.position.set(0.3, 0.45, 0.34);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.near = 0.05;
+      key.shadow.camera.far = 2;
+      key.shadow.camera.left = -0.2;
+      key.shadow.camera.right = 0.2;
+      key.shadow.camera.top = 0.2;
+      key.shadow.camera.bottom = -0.2;
+      scene.add(key);
+      var rim = new THREE.DirectionalLight(0x8f99bd, 1.5);
+      rim.position.set(-0.4, 0.22, -0.3);
+      scene.add(rim);
+      var fill = new THREE.DirectionalLight(0xffffff, 0.5);
+      fill.position.set(-0.15, 0.1, 0.4);
+      scene.add(fill);
+
+      /* Replaced the moment the model is up by a spin read off the glass
+         itself; until then anything will do. */
+      var spin = 3.4, tilt = 0.04, vel = 0, dragging = false, lastX = 0, lastY = 0;
+      /* The zoom act squares the phone up, rolls it flat on a landscape
+         window, and dollies the camera to the glass. */
+      var camHome = new THREE.Vector3(0.3, 0.21, 0.38);
+      var faceAngle = null, zoomT = 0, zoomLand = false, spinAtZoom = null;
+      /* The glass itself, so the DOM screen can be laid exactly over it:
+         the mesh, which axis of it runs which way, the box the display
+         actually occupies on the front of the phone, and which of the
+         slab's two faces is the lit one. */
+      var glass = null, glassAx = null;
+      var glassMid = null, glassHalf = null, glassSide = 1, glassFace = 0;
+      /* The whole body, so the zoom can stop where the phone fills the frame
+         rather than at a distance that happens to look right on one window.
+         pivotY is its middle: every rotation turns about that point, so the
+         phone stays in the centre of the shot when it rolls onto its side
+         instead of swinging off it. */
+      var bodySize = null, pivotY = 0.073;
+      var pivot = new THREE.Vector3(0, pivotY, 0);
+      var swing = new THREE.Vector3();
+      /* Where the camera is pointed, which is not quite at the phone while it
+         is still sharing the frame with the hero. */
+      var aim = new THREE.Vector3(0, pivotY, 0);
+      function placeBody(bob) {
+        swing.copy(pivot).applyEuler(body.rotation);
+        body.position.set(pivot.x - swing.x, pivot.y - swing.y + bob, pivot.z - swing.z);
+      }
+      /* How close the camera has to be for the phone to fill the frame in the
+         orientation it is being held, with a little air around it. */
+      function dollyDist() {
+        var sx = bodySize ? bodySize.x : 0.068;
+        var sy = bodySize ? bodySize.y : 0.146;
+        var needW = (zoomLand ? sy : sx) / 0.92;
+        var needH = (zoomLand ? sx : sy) / 0.92;
+        var k = 2 * Math.tan((cam.fov * Math.PI / 180) / 2);
+        var a = cam.aspect || 1;
+        return Math.max(needH / k, needW / (k * a), 0.09);
+      }
+
+      new GLTFLoader().load(modelUrl, function (gltf) {
+        /* The file ships two phone instances side by side; keep the larger, or
+           the bounding box (and so the scale and spin axis) spans the pair. */
+        var instances = gltf.scene.children.slice();
+        var one = instances.length > 1
+          ? instances.reduce(function (a, b) {
+              var sa = new THREE.Box3().setFromObject(a).getSize(new THREE.Vector3()).length();
+              var sb = new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3()).length();
+              return sb > sa ? b : a;
+            })
+          : instances[0];
+        if (!one) { fail("Static view — 3D unavailable"); return; }
+        one.position.set(0, 0, 0);
+        one.rotation.set(0, 0, 0);
+
+        var model = new THREE.Group();
+        model.add(one);
+
+        // Centre on the origin, stand it on the ground, scale to 146mm tall.
+        var size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+        model.scale.setScalar(0.146 / Math.max(size.y, 1e-6));
+        var box = new THREE.Box3().setFromObject(model);
+        var centre = box.getCenter(new THREE.Vector3());
+        model.position.sub(new THREE.Vector3(centre.x, box.min.y, centre.z));
+        /* Taken here, before the model joins the turning group, so it is the
+           phone's own size and not the size of its shadow on the frame. */
+        bodySize = box.getSize(new THREE.Vector3());
+        pivotY = bodySize.y / 2;
+        pivot.set(0, pivotY, 0);
+
+        model.traverse(function (o) {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          if (o.material && "envMapIntensity" in o.material) o.material.envMapIntensity = 0.9;
+        });
+        body.add(model);
+
+        var camAz = Math.atan2(cam.position.x, cam.position.z);
+
+        /* The .glb names its materials; "Screen" is the lit face. Its local
+           box is constant, so take it once and push it through the world
+           matrix each frame rather than re-walking the geometry. */
+        model.traverse(function (o) {
+          if (glass || !o.isMesh || !o.material) return;
+          if (/^screen$/i.test(o.material.name || "")) glass = o;
+        });
+        if (glass) {
+          glass.geometry.computeBoundingBox();
+          glass.updateWorldMatrix(true, false);
+          var gb = glass.geometry.boundingBox;
+          var gMid = gb.getCenter(new THREE.Vector3());
+          var gExt = gb.getSize(new THREE.Vector3());
+          var ge = [gExt.x, gExt.y, gExt.z], gm = [gMid.x, gMid.y, gMid.z];
+
+          /* A screen is a slab: its thinnest axis is the one through the
+             glass, and the other two are the picture. Which is which is the
+             model's business and never changes, so settle it here. */
+          var kk = ge[0] < ge[1] ? (ge[0] < ge[2] ? 0 : 2) : (ge[1] < ge[2] ? 1 : 2);
+          var a0 = kk === 0 ? 1 : 0;
+          var a1 = kk === 2 ? 1 : 2;
+          var lng = ge[a0] >= ge[a1] ? a0 : a1;
+          glassAx = { k: kk, lng: lng, sht: lng === a0 ? a1 : a0 };
+
+          /* A Galaxy's display runs to 96% of the body's length and 93% of
+             its width. The file's screen mesh stops well short of that one
+             way and runs past it the other, which left the lock screen in a
+             7% frame no phone has — so measure the body in the glass's own
+             frame and set the display against that instead. */
+          var toGlass = new THREE.Matrix4().copy(glass.matrixWorld).invert();
+          var phone = new THREE.Box3().setFromObject(model).applyMatrix4(toGlass);
+          var pExt = phone.getSize(new THREE.Vector3());
+          var pCtr = phone.getCenter(new THREE.Vector3());
+          var pe = [pExt.x, pExt.y, pExt.z], pc = [pCtr.x, pCtr.y, pCtr.z];
+
+          glassMid = gm.slice();
+          glassHalf = [ge[0] / 2, ge[1] / 2, ge[2] / 2];
+          [a0, a1].forEach(function (a) {
+            var want = pe[a] * 0.96;
+            if (want <= ge[a]) return;
+            glassMid[a] = pc[a];
+            glassHalf[a] = want / 2;
+          });
+
+          /* And then the shape of it, which is the S26's and not the file's:
+             19.5:9. The mesh is a little squarer than that — squat enough to
+             read as the wrong phone — so take the largest 19.5:9 rectangle
+             that still fits inside the front, which is the long side's to
+             give. Everything downstream reads its aspect off this, so the
+             DOM box, the One UI breakpoint and the mapped quad all agree. */
+          var hl = glassHalf[glassAx.lng], hs = glassHalf[glassAx.sht];
+          if (hl * 9 / 19.5 <= hs) hs = hl * 9 / 19.5;
+          else hl = hs * 19.5 / 9;
+          glassHalf[glassAx.lng] = hl;
+          glassHalf[glassAx.sht] = hs;
+
+          /* Which of the slab's two faces is the lit one: the one on the far
+             side of the phone from its middle. Settled here rather than
+             picked per frame by whichever face happens to be nearer the
+             camera — that is what used to let the lock screen show through
+             the back of the phone. */
+          glassSide = gm[kk] >= pc[kk] ? 1 : -1;
+          glassFace = gm[kk] + glassSide * ge[kk] / 2;
+
+          /* Where the turn has to end, read off the glass rather than off the
+             camera island: the island is on the BACK of the phone, so aiming
+             that at the viewer is aiming the back at them. Take the display's
+             own normal into the body's frame and solve for the spin that puts
+             it down the camera's line at the end of the dolly — which is dead
+             ahead, not where the camera started. */
+          body.updateWorldMatrix(true, true);
+          var nrm = new THREE.Vector3();
+          nrm.setComponent(kk, glassSide);
+          nrm.transformDirection(glass.matrixWorld);
+          nrm.transformDirection(new THREE.Matrix4().copy(body.matrixWorld).invert());
+          faceAngle = -Math.atan2(nrm.x, nrm.z);
+          /* And where it starts: square to the camera's opening position, then
+             turned off it enough to read as an object rather than a picture. */
+          spin = camAz + faceAngle + 0.62;
+        }
+      }, undefined, function (err) {
+        console.error("stage: model load failed", err);
+        fail("Static view — model unavailable");
+      });
+
+      function resize() {
+        var w = host.clientWidth || 600;
+        var h = host.clientHeight || 420;
+        renderer.setSize(w, h, false);
+        cam.aspect = w / h;
+        cam.updateProjectionMatrix();
+      }
+      resize();
+      var ro = new ResizeObserver(resize);
+      ro.observe(host);
+
+      on(canvas, "pointerdown", function (e) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* non-fatal */ }
+        if (hint) hint.textContent = "Release to let it drift";
+      });
+      on(canvas, "pointermove", function (e) {
+        if (!dragging) return;
+        vel = (e.clientX - lastX) * 0.009;
+        spin += vel;
+        tilt = Math.max(-0.5, Math.min(0.5, tilt + (e.clientY - lastY) * 0.005));
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      function release() {
+        dragging = false;
+        if (hint) hint.textContent = "Drag to turn it";
+      }
+      on(canvas, "pointerup", release);
+      on(canvas, "pointercancel", release);
+
+      var t = 0;
+      var running = true;
+      function ease(v) {
+        v = v < 0 ? 0 : v > 1 ? 1 : v;
+        return v < 0.5 ? 2 * v * v : 1 - Math.pow(2 - 2 * v, 2) / 2;
+      }
+
+      function loop() {
+        if (!canvas.isConnected) return;
+        requestAnimationFrame(loop);
+        if (!running) return;
+        t += 0.016;
+        /* Which way up the phone is being held is the window's business, not
+           the scroll's: a landscape window is a phone on its side, and it is
+           on its side from the first frame. Rolling it partway through the
+           zoom instead would turn the interface on the glass with it, so this
+           is settled once and the sequence only ever moves the camera. The
+           roll is about the Z axis, which leaves the screen's normal alone —
+           the phone turns within its own plane, and still comes round to face
+           us on the Y spin below. */
+        var roll = zoomLand ? Math.PI / 2 : 0;
+        aim.set(zoomLand ? -0.045 : 0, pivotY - (zoomLand ? 0.020 : 0), 0);
+        if (zoomT > 0) {
+          /* Turn the screen to the viewer by the shortest way round, then
+             close the distance. */
+          if (spinAtZoom === null) spinAtZoom = spin;
+          /* Two movements, not one: the phone turns square-on first, and only
+             then does the camera close the distance. Overlapping them reads
+             as a lurch. */
+          var turn = ease(zoomT / 0.3);
+          var dolly = ease((zoomT - 0.22) / 0.78);
+          var target = faceAngle === null ? spinAtZoom : faceAngle;
+          var delta = target - spinAtZoom;
+          delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+          body.rotation.y = spinAtZoom + delta * turn;
+          body.rotation.x = tilt * 0.5 * (1 - turn);
+          body.rotation.z = roll;
+          placeBody(Math.sin(t * 0.8) * 0.002 * (1 - turn));
+          /* The push stops where the phone fills the frame, rather than
+             carrying on through the glass: the display keeps its own shape to
+             the end, so the phone it belongs to is still there around it. */
+          var near = dollyDist();
+          cam.position.set(
+            camHome.x * (1 - dolly),
+            camHome.y + (pivotY - camHome.y) * dolly,
+            camHome.z + (near - camHome.z) * dolly
+          );
+          /* Held flat the phone is wide enough to run into the hero, so on a
+             landscape window it sits up and to the right of it to begin with
+             and slides back to the middle of the frame as the camera closes. */
+          cam.lookAt(aim.x * (1 - dolly), pivotY + (aim.y - pivotY) * (1 - dolly), 0);
+        } else {
+          spinAtZoom = null;
+          if (!dragging) {
+            vel *= 0.94;
+            spin += vel + 0.0032;
+          }
+          body.rotation.y = spin;
+          body.rotation.x = tilt * 0.5;
+          body.rotation.z = roll;
+          placeBody(Math.sin(t * 0.8) * 0.002);
+          cam.position.copy(camHome);
+          cam.lookAt(aim.x, aim.y, 0);
+        }
+        renderer.render(scene, cam);
+      }
+      loop();
+
+      stageCtl = {
+        zoom: function (t, landscape) { zoomT = t; zoomLand = !!landscape; },
+
+        /* The four corners of the glass as the renderer puts them on screen
+           this frame, in CSS pixels, in reading order: top-left, top-right,
+           bottom-right, bottom-left. That is a quadrilateral, not a box — the
+           caller maps the DOM display onto it with a perspective matrix, so
+           the interface leans and foreshortens with the phone instead of
+           sitting over it as a flat rectangle.
+
+           Also `facing`, the cosine of the angle between the glass and the
+           eye: 1 square-on, 0 edge-on, negative when the screen is round the
+           back. That is what decides whether the display can be seen at all,
+           and how hard the glass catches the light.
+
+           `ratio` is the display's own width/height in the orientation it is
+           being held, which is what the DOM box is sized to. Null until the
+           model is up, so the caller can fall back. */
+        glassQuad: function (landscape) {
+          if (!glass || !glassAx) return null;
+          glass.updateWorldMatrix(true, false);
+          var cw = canvas.clientWidth, ch = canvas.clientHeight;
+          if (!(cw > 0 && ch > 0)) return null;
+
+          var k = glassAx.k;
+          /* Held upright the long axis runs up the display; on its side it
+             runs across it. */
+          var vAx = landscape ? glassAx.sht : glassAx.lng;
+          var hAx = landscape ? glassAx.lng : glassAx.sht;
+
+          var v = new THREE.Vector3();
+          function corner(sh, sv) {
+            var c = [0, 0, 0];
+            c[k] = glassFace;
+            c[hAx] = glassMid[hAx] + sh * glassHalf[hAx];
+            c[vAx] = glassMid[vAx] + sv * glassHalf[vAx];
+            v.set(c[0], c[1], c[2]).applyMatrix4(glass.matrixWorld).project(cam);
+            return [(v.x * 0.5 + 0.5) * cw, (-v.y * 0.5 + 0.5) * ch];
+          }
+          var pp = corner(1, 1), pm = corner(1, -1);
+          var mp = corner(-1, 1), mm = corner(-1, -1);
+
+          /* Which way round the axes came out is the model's business, so
+             read it off the projection: the display's right is whichever side
+             lands further right on screen, its top whichever lands higher.
+             Because this is settled per frame, the roll onto the side carries
+             the interface round with it and stays glued throughout. */
+          var hs = (pp[0] + pm[0]) >= (mp[0] + mm[0]) ? 1 : -1;
+          var vs = (pp[1] + mp[1]) <= (pm[1] + mm[1]) ? 1 : -1;
+          function at(h, w2) {
+            var a = h * hs, b = w2 * vs;
+            return a > 0 ? (b > 0 ? pp : pm) : (b > 0 ? mp : mm);
+          }
+
+          /* The lit face's own outward normal, which goes negative the moment
+             the phone turns its back on us. */
+          var mid = new THREE.Vector3();
+          mid.setComponent(k, glassFace);
+          mid.setComponent(hAx, glassMid[hAx]);
+          mid.setComponent(vAx, glassMid[vAx]);
+          mid.applyMatrix4(glass.matrixWorld);
+          var n = new THREE.Vector3();
+          n.setComponent(k, glassSide);
+          n.transformDirection(glass.matrixWorld).normalize();
+          var eye = new THREE.Vector3().copy(cam.position).sub(mid).normalize();
+
+          return {
+            tl: at(-1, 1), tr: at(1, 1), br: at(1, -1), bl: at(-1, -1),
+            facing: n.dot(eye),
+            ratio: glassHalf[hAx] / Math.max(glassHalf[vAx], 1e-9)
+          };
+        }
+      };
+
+      // Don't burn a GPU on a canvas nobody can see.
+      var vis = new IntersectionObserver(function (entries) {
+        running = entries.some(function (e) { return e.isIntersecting; });
+      });
+      vis.observe(canvas);
+      on(document, "visibilitychange", function () {
+        if (!document.hidden) running = true;
+      });
+    }
+  }
+
+  /* --------------------------------------------------------- device ----- */
+  /* The phone's clock and battery are the two parts of the recreation that
+     can be true, so they are read from the visitor's own device rather than
+     drawn. Everything else on those screens is a picture of a phone. */
+  function initDevice() {
+    var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    var secs = $("#d-secs");
+    var times = $$(".d-time");
+    var date = $("#d-date");
+    var lockDate = $("#d-lock-date");
+    var carrier = $("#d-carrier");
+    var lockClock = $("#d-clock");
+    if (!secs && !times.length && !lockClock) return;
+
+    function two(n) { return n < 10 ? "0" + n : String(n); }
+
+    function tick() {
+      var d = new Date();
+      var hh = two(d.getHours()), mm = two(d.getMinutes()), ss = two(d.getSeconds());
+      if (secs) secs.textContent = hh + ":" + mm + ":" + ss;
+      for (var t = 0; t < times.length; t++) times[t].textContent = hh + ":" + mm;
+      if (date) date.textContent = DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
+      if (lockDate) lockDate.textContent = DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate();
+
+      if (lockClock) lockClock.textContent = hh + ":" + mm;
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    /* The network type is the closest honest stand-in for the carrier chip. */
+    if (carrier) {
+      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && conn.effectiveType) carrier.textContent = conn.effectiveType.toUpperCase();
+    }
+
+    /* Battery Status is Chromium-only. Where it is missing, drop the pill
+       rather than show a number the device never reported. */
+    var pills = $$(".d-batt");
+    function noBattery() { pills.forEach(function (el) { el.hidden = true; }); }
+    if (!navigator.getBattery) { noBattery(); return; }
+    navigator.getBattery().then(function (b) {
+      function paint() {
+        var pct = Math.round(b.level * 100);
+        $$(".d-batt-pct").forEach(function (el) { el.textContent = String(pct); });
+        $$(".d-batt-bolt").forEach(function (el) { el.hidden = !b.charging; });
+      }
+      paint();
+      b.addEventListener("levelchange", paint);
+      b.addEventListener("chargingchange", paint);
+    }).catch(noBattery);
+  }
+
+  /* ------------------------------------------------- opening sequence ---- */
+  /* float -> zoom -> lock -> unlock -> home -> open, scrubbed by scroll.
+
+     The track below the sticky stage supplies the distance and each act owns
+     a slice of it. Nothing here is navigation — the tab bar and the Gallery
+     below are — so the whole stage is inert and hidden from assistive tech. */
+  function initOpening() {
+    var scroll = $("#dev-scroll");
+    if (!scroll) return;
+
+    var hero = $("#dev-hero");
+    var screen = $("#dev-screen");
+    var lock = $("#scr-lock");
+    var open = $("#dev-open");
+    var sticky = $(".dev-sticky", scroll);
+    var canvas = $("#stage");
+    var icon = $("#d-gallery");
+    var openIn = $("#dev-open-in");
+    var acts = $$("[data-act]", scroll);
+    if (!hero || !screen || !lock || !open || !sticky || !acts.length) return;
+
+    /* The tab bar and the site's own header belong to the Gallery, not to the
+       phone — while the sequence runs they would sit on top of the dock and
+       the status bar. Hold them back here, so that without script they are
+       simply present. */
+    var tabbar = $(".u-tabbar");
+    var chrome = $(".u-chrome");
+
+    /* Reduced motion gets the end state at once: the hero, then the page. */
+    if (reduceMotion) {
+      scroll.style.height = "auto";
+      sticky.style.position = "static";
+      sticky.style.height = "72vh";
+      var track = $(".dev-track", scroll);
+      if (track) track.style.display = "none";
+      screen.style.display = "none";
+      if (chrome) chrome.style.opacity = "1";
+      return;
+    }
+
+    function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function ease(v) { return v < 0.5 ? 2 * v * v : 1 - Math.pow(2 - 2 * v, 2) / 2; }
+
+    /* Where the whole track sits, and how far into it we are. */
+    function progress() {
+      var first = acts[0];
+      var top = first.getBoundingClientRect().top + window.scrollY;
+      var total = acts.reduce(function (sum, a) { return sum + a.offsetHeight; }, 0);
+      if (total <= 0) return 0;
+      return clamp01((window.scrollY - top + window.innerHeight) / total);
+    }
+
+    /* Each act's share of the track, as [start, end] fractions. */
+    var bounds = null;
+    function slices() {
+      var total = acts.reduce(function (sum, a) { return sum + a.offsetHeight; }, 0);
+      var at = 0;
+      bounds = acts.map(function (a) {
+        var start = at / total;
+        at += a.offsetHeight;
+        return { id: a.getAttribute("data-act"), start: start, end: at / total };
+      });
+    }
+
+    function localFor(id, p) {
+      var b = bounds && bounds.filter(function (x) { return x.id === id; })[0];
+      if (!b || b.end === b.start) return 0;
+      return clamp01((p - b.start) / (b.end - b.start));
+    }
+
+    var sheet = $("#scr-glass");
+
+    /* ── the display's own box ─────────────────────────────────────────────
+       Sized once, in the display's aspect ratio rather than the window's, and
+       left alone for the whole sequence: the interface is laid out a single
+       time, against this box, and the perspective matrix does the rest. A
+       landscape window is a phone held on its side, so the long side runs
+       across; a portrait one is a phone held upright. */
+    var boxW = 0, boxH = 0, boxKey = "";
+    function sizeScreen(ratio, landscape) {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var key = ratio.toFixed(4) + "/" + landscape + "/" + vw + "x" + vh;
+      if (key === boxKey) return;
+      boxKey = key;
+      var along = ratio >= 1 ? vw : vh;
+      var long = Math.round(Math.max(600, Math.min(1600, along * 0.92)));
+      if (ratio >= 1) { boxW = long; boxH = Math.round(long / ratio); }
+      else { boxH = long; boxW = Math.round(long * ratio); }
+      screen.style.width = boxW + "px";
+      screen.style.height = boxH + "px";
+      /* One UI's screen corners, as a share of the short side. */
+      screen.style.setProperty("--r", (Math.min(boxW, boxH) * 0.095).toFixed(1) + "px");
+    }
+
+    /* The matrix that puts a w×h box exactly on a quadrilateral. Four corners
+       are eight numbers and a plane-to-plane map has eight degrees of freedom,
+       so there is exactly one answer: the homography below, written out as the
+       4×4 CSS form with the perspective terms in the w row. */
+    function mapTo(w, h, q0, q1, q2, q3) {
+      var sx = q0[0] - q1[0] + q2[0] - q3[0];
+      var sy = q0[1] - q1[1] + q2[1] - q3[1];
+      var a, b, c, d, e, f, g, i;
+      if (Math.abs(sx) < 1e-7 && Math.abs(sy) < 1e-7) {
+        // A parallelogram needs no perspective: plain affine.
+        a = q1[0] - q0[0]; b = q3[0] - q0[0]; c = q0[0];
+        d = q1[1] - q0[1]; e = q3[1] - q0[1]; f = q0[1];
+        g = 0; i = 0;
+      } else {
+        var dx1 = q1[0] - q2[0], dy1 = q1[1] - q2[1];
+        var dx2 = q3[0] - q2[0], dy2 = q3[1] - q2[1];
+        var den = dx1 * dy2 - dx2 * dy1;
+        if (!isFinite(den) || Math.abs(den) < 1e-7) return null;
+        g = (sx * dy2 - dx2 * sy) / den;
+        i = (dx1 * sy - sx * dy1) / den;
+        a = q1[0] - q0[0] + g * q1[0];
+        b = q3[0] - q0[0] + i * q3[0];
+        c = q0[0];
+        d = q1[1] - q0[1] + g * q1[1];
+        e = q3[1] - q0[1] + i * q3[1];
+        f = q0[1];
+      }
+      a /= w; d /= w; g /= w;
+      b /= h; e /= h; i /= h;
+      var m = [a, d, 0, g, b, e, 0, i, 0, 0, 1, 0, c, f, 0, 1];
+      for (var j = 0; j < 16; j++) if (!isFinite(m[j])) return null;
+      return "matrix3d(" + m.map(function (n) { return n.toFixed(6); }).join(",") + ")";
+    }
+
+    var queued = false;
+    function draw() {
+      queued = false;
+      if (!bounds) slices();
+      var p = progress();
+      var landscape = window.innerWidth / window.innerHeight >= 1.3;
+
+      var zoom = localFor("zoom", p);
+      var unlock = localFor("unlock", p);
+      var opening = localFor("open", p);
+
+      /* float -> zoom: the hero clears out as the phone squares up. It sits
+         in front of the phone, so once it has gone it is taken out of the
+         way entirely rather than left hanging over the display. */
+      var heroOut = clamp01(zoom / 0.34);
+      hero.style.opacity = String(1 - heroOut);
+      hero.style.transform = "translateY(" + (-30 * heroOut).toFixed(2) + "px)";
+      hero.style.visibility = heroOut < 1 ? "" : "hidden";
+
+      if (stageCtl) stageCtl.zoom(zoom, landscape);
+
+      /* ── the display ──────────────────────────────────────────────────
+         The interface is not faded in over the render at some point partway
+         through: it is laid on the glass from the first frame and mapped onto
+         the glass's own four corners every frame after, so it leans, shears
+         and foreshortens with the body and never comes unstuck. What happens
+         during the zoom is only that the display wakes — and since the
+         wallpaper under it is the texture the glass already carries, waking
+         it adds the interface to a picture that was always there rather than
+         swapping one picture for another. */
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var q = stageCtl && stageCtl.glassQuad(landscape);
+      var ratio = q ? q.ratio : (landscape ? 2.1646 : 0.4620);
+      sizeScreen(ratio, landscape);
+
+      if (!q) {
+        /* No model: stand the display in the middle of the frame at the size
+           it would have ended up, so the sequence still reads. */
+        var k = Math.min(vw * 0.92 / boxW, vh * 0.92 / boxH);
+        var fw = boxW * k, fh = boxH * k;
+        var fx = (vw - fw) / 2, fy = (vh - fh) / 2;
+        q = {
+          tl: [fx, fy], tr: [fx + fw, fy],
+          br: [fx + fw, fy + fh], bl: [fx, fy + fh],
+          facing: 1, ratio: ratio
+        };
+      }
+
+      var m = mapTo(boxW, boxH, q.tl, q.tr, q.br, q.bl);
+      if (m) screen.style.transform = m;
+
+      /* Nothing about the scroll decides whether the display is on. The only
+         thing that hides it is the phone's own back being turned: the screen
+         is lit for the whole sequence, and what the zoom does is bring it
+         round to face us. So there is no fade from render to interface to be
+         caught out by — the lock screen is simply on the phone, small and at
+         an angle while it drifts under the hero, and square-on and full size
+         by the time the camera has closed. */
+      var seen = clamp01((q.facing - 0.18) / 0.28);
+      screen.style.opacity = seen.toFixed(3);
+
+      /* The glass over it. Square-on it is almost nothing; off-axis it catches
+         a long diagonal highlight, goes milky at the rim and the panel itself
+         loses some of its brightness, the way an OLED does when you tilt it.
+         That is what keeps the interface from reading as a rectangle pasted
+         onto the render. */
+      if (sheet) {
+        var face = q.facing < 0 ? 0 : q.facing;
+        sheet.style.setProperty("--sheen", (0.1 + 0.6 * (1 - face * face)).toFixed(3));
+        sheet.style.setProperty("--dim", (0.4 * (1 - face)).toFixed(3));
+      }
+
+      /* The phone stays. It is the thing being used, so it only goes when the
+         Gallery leaves it and takes the window. */
+      if (canvas) canvas.style.opacity = String(1 - clamp01((opening - 0.08) / 0.3));
+
+      /* unlock: the lock screen lifts, One UI's own gesture. */
+      var eu = ease(unlock);
+      lock.style.transform = "translateY(" + (-100 * eu).toFixed(2) + "%)";
+      lock.style.opacity = String(1 - clamp01((unlock - 0.5) / 0.5));
+
+      /* open: the Gallery icon's rounded square grows into the app. */
+      if (openIn) openIn.style.opacity = String(clamp01((opening - 0.25) / 0.35));
+      if (opening > 0 && icon) {
+        var r = icon.getBoundingClientRect();
+        var eo = ease(opening);
+        var inv = 1 - eo;
+        open.style.opacity = "1";
+        open.style.clipPath = "inset(" +
+          (r.top * inv).toFixed(1) + "px " +
+          ((window.innerWidth - r.right) * inv).toFixed(1) + "px " +
+          ((window.innerHeight - r.bottom) * inv).toFixed(1) + "px " +
+          (r.left * inv).toFixed(1) + "px round " + (26 * inv).toFixed(1) + "px)";
+      } else {
+        open.style.opacity = "0";
+      }
+
+      /* The last stretch hands the window to the real page underneath. */
+      sticky.style.opacity = String(1 - clamp01((opening - 0.76) / 0.24));
+
+      var shown = clamp01((opening - 0.62) / 0.3);
+      if (tabbar) {
+        tabbar.style.opacity = String(shown);
+        tabbar.style.visibility = shown > 0 ? "visible" : "hidden";
+      }
+      if (chrome) chrome.style.opacity = String(shown);
+    }
+
+    function request() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(draw);
+    }
+
+    /* The display is pinned to a phone that is still moving even when the
+       page is not — it drifts under the hero and the renderer may not have
+       the model yet on the first pass — so while the stage is on screen this
+       runs every frame rather than only on scroll. Off screen it stops, and
+       scroll and resize are enough to pick it up again. */
+    var live = false;
+    function tick() {
+      if (!live) return;
+      requestAnimationFrame(tick);
+      draw();
+    }
+    var watch = new IntersectionObserver(function (entries) {
+      var seen = entries.some(function (e) { return e.isIntersecting; });
+      if (seen === live) return;
+      live = seen;
+      if (live) tick(); else request();
+    }, { rootMargin: "120px" });
+    watch.observe(sticky);
+
+    on(window, "scroll", request, { passive: true });
+    on(window, "resize", function () { bounds = null; request(); });
+    draw();
+  }
+
   /* --------------------------------------------------------------- go ---- */
   document.addEventListener("DOMContentLoaded", function () {
-    initNav();
-    var revealObserver = initReveal();
+    initDevice();
+    initOpening();
+    initProgress();
+    var reveal = initReveal();
+    initMenu();
     var lightbox = initLightbox();
-    initArchive(lightbox, revealObserver);
+    initArchive(lightbox, reveal);
     initShootType();
     initInquiryForm();
+    initStage();
   });
 })();

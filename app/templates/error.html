@@ -1,21 +1,24 @@
 {% extends "base.html" %}
 {% block title %}{{ status }} — {{ site.name }}{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div>
-    <span class="pp-kick pp-num">Error {{ status }}</span>
-    <h1 class="display-md">{{ heading }}</h1>
-  </div>
+<div class="u-sec">
+  <h1>{{ heading }}</h1>
+  <span class="u-more num" style="cursor:default">Error {{ status }}</span>
 </div>
-<div style="padding:0 var(--pad) 48px">
-  <p style="font-size:16px;line-height:28px;color:var(--ink-78);max-width:52ch;margin:0 0 26px">{{ message }}</p>
-  <div style="display:flex;gap:12px;flex-wrap:wrap">
-    <a class="btn btn-ghost" href="{{ url_for('archive') }}">Browse the archive</a>
-    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to the index</a>
+
+<div class="u-body">
+  <div class="u-card" style="padding:clamp(22px,3vw,32px)">
+    <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:0 0 22px;max-width:52ch">{{ message }}</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <a class="u-fill" href="{{ url_for('archive') }}">Browse the pictures</a>
+      <a class="u-chip" href="{{ url_for('home') }}">Back to the start</a>
+    </div>
   </div>
-</div>
-<div class="cta-band">
-  <h2>Nothing stands still. Neither do I.</h2>
-  <a class="btn btn-ghost" href="{{ url_for('contact') }}">Get in touch</a>
+
+  <div class="u-card" style="margin-top:14px;padding:clamp(20px,3vw,30px)">
+    <span class="lbl" style="color:var(--u-blue);font-size:10px">Commissions</span>
+    <h2 style="font:400 clamp(21px,2.6vw,28px)/1.14 var(--font-display);letter-spacing:-.024em;margin:12px 0 0;max-width:20ch">Nothing stands still. Neither do I.</h2>
+    <a class="u-chip" href="{{ url_for('contact') }}" style="margin-top:20px">Get in touch</a>
+  </div>
 </div>
 {% endblock %}

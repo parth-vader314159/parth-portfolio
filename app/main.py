@@ -39,7 +39,10 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
-app.mount("/media", StaticFiles(directory=str(settings.media_dir)), name="media")
+# Only when media is on the local disk. With a bucket configured the photos
+# are served from its own hostname and this mount would never be hit.
+if not settings.media_in_bucket:
+    app.mount("/media", StaticFiles(directory=str(settings.media_dir)), name="media")
 
 app.include_router(pages.router)
 app.include_router(api.router)
@@ -55,10 +58,13 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     # Fonts come from Google; everything else is same-origin. No inline JS is
     # used, but the templates do carry a handful of inline style attributes.
+    # blob: is for the 3D model on the home page: GLTFLoader unpacks the GLB's
+    # embedded textures into blob URLs and then fetches them back.
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
-        "img-src 'self' data:; "
+        "img-src 'self' data: blob:; "
+        "connect-src 'self' blob:; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self'; "

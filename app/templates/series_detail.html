@@ -1,46 +1,51 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate with context %}
+{% from "_macros.html" import tile with context %}
 {% block title %}{{ series.title }} — {{ site.name }}{% endblock %}
-{% block description %}{{ series.summary or (series.category.label ~ ' series, ' ~ series.year|string) }}{% endblock %}
+{% block description %}{{ series.summary or (series.category.label ~ ' album, ' ~ series.year|string) }}{% endblock %}
 {% block og_image %}{% if cover %}<meta property="og:image" content="{{ site.base_url }}{{ cover.full }}">{% endif %}{% endblock %}
 
 {% block content %}
-{# Layout mirrors the opened series at the foot of artboard 2d. #}
-<div class="page-head">
-  <div>
-    <span class="pp-kick">
-      <a href="{{ url_for('series_index') }}" style="color:inherit">Series</a>
-      — {{ series.category_note or series.category.label }} · {{ series.year }}
-    </span>
-    <h1 class="display-md">{{ series.title }}</h1>
+{# The Gallery's open-album screen. #}
+<div style="display:flex;align-items:center;gap:12px;padding:0 clamp(18px,4vw,30px) 12px">
+  <a class="u-round" href="{{ url_for('series_index') }}" aria-label="Back to albums">
+    <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+  </a>
+  <div style="min-width:0">
+    <h1 style="margin:0;font:500 17px/1.2 var(--font-body);letter-spacing:-.018em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ series.title }}</h1>
+    <span class="num" style="display:block;font:400 12.5px var(--font-body);color:var(--u-dim)">{{ series.photo_count }} picture{{ '' if series.photo_count == 1 else 's' }} · {{ series.year }}</span>
   </div>
-  <span class="pp-kick pp-num pp-kick--dim" style="margin-left:auto">{{ series.photo_count }} frame{{ '' if series.photo_count == 1 else 's' }}</span>
+  {% if next_series %}
+  <a class="u-chip push" href="{{ url_for('series_detail', slug=next_series.slug) }}">Next album</a>
+  {% endif %}
 </div>
 
-{% if series.summary %}
-<div style="padding:0 var(--pad) 26px">
-  <p style="font-size:15.5px;line-height:27px;margin:0;color:var(--ink-78);max-width:60ch">{{ series.summary }}</p>
-</div>
-{% endif %}
-
-{{ plate(cover, sizes="100vw", classes="series-open-plate", placeholder="Series opening frame") }}
-
-{% if plates %}
-<div class="series-plates">
-  {% for photo in plates %}
-    {{ plate(photo, sizes="(max-width:640px) 50vw, 33vw", classes="reveal") }}
+{% if siblings|length > 1 %}
+<div class="u-chiprow">
+  {% for s in siblings %}
+  <a class="u-chip" href="{{ url_for('series_detail', slug=s.slug) }}"
+     {% if s.slug == series.slug %}aria-current="true"{% endif %}>{{ s.category_note or s.category.label }}</a>
   {% endfor %}
 </div>
-{% elif not cover %}
-<div class="state" style="padding:64px var(--pad)">
-  <h2>This series has no frames yet</h2>
-  <p>Photographs assigned to “{{ series.title }}” will appear here.</p>
-  <a class="btn btn-ghost" href="{{ url_for('archive') }}">Browse the archive</a>
-</div>
 {% endif %}
 
-<div class="archive-foot">
-  <a class="btn btn-ghost" href="{{ url_for('series_index') }}">← All series</a>
-  <a class="btn btn-primary" href="{{ url_for('contact') }}" style="margin-left:auto">Commission a shoot</a>
+<div class="u-body">
+  <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin-bottom:10px">
+    {{ series_location or site.contact_studio }} · {{ series.year }} · {{ site.shot_on }}
+  </span>
+
+  {% if photos %}
+  <div class="u-shots">
+    {% for photo in photos %}{{ tile(photo, eager=(loop.index <= 4)) }}{% endfor %}
+  </div>
+  <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:24px 0 0;max-width:62ch">
+    {{ series.summary or 'Nobody in this album was asked to stand anywhere. Shot on the phone in my pocket — no kit to choose from, and the constraint did more for the pictures than any amount of choice would have.' }}
+  </p>
+  {% else %}
+  <div class="u-card" style="padding:clamp(22px,3vw,32px)">
+    <h2 style="font:600 clamp(19px,2.3vw,24px)/1.14 var(--font-body);letter-spacing:-.018em;margin:0">This album has no pictures yet</h2>
+    <p style="font:400 14.5px/1.68 var(--font-body);color:var(--u-dim);margin:10px 0 20px;max-width:52ch">Photographs assigned to “{{ series.title }}” will appear here.</p>
+    <a class="u-fill" href="{{ url_for('archive') }}" style="display:inline-block">Browse the archive</a>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

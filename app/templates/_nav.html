@@ -1,17 +1,38 @@
-<nav class="nav" aria-label="Primary">
-  <a class="nav-brand" href="{{ url_for('home') }}" style="color:inherit">PARTH SHARMA</a>
+{# One UI app chrome: the decorative status strip, then the app's own header.
 
-  <button type="button" class="nav-burger" id="nav-burger"
-          aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
-    <span></span>
+   The canvas recreates the phone's status bar exactly; it carries no
+   information about this site, so it is hidden from assistive tech. The
+   clock and the battery are the visitor's own, filled by site.js from the
+   same device the opening sequence reads. Without script the clock keeps the
+   canvas's 23:38 and the battery pill is simply dropped. #}
+<div class="u-chrome">
+<div class="u-status" aria-hidden="true">
+  <span class="num d-time">23:38</span>
+  <span style="width:4px;height:4px;border-radius:999px;background:var(--u-ink);opacity:.75;display:block"></span>
+  <span style="margin-left:auto;display:flex;align-items:center;gap:6px">
+    <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:var(--u-ink)"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"></path></svg>
+    <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:var(--u-ink);stroke-width:1.8;stroke-linecap:round"><path d="M4 9v6h3l4.5 3.5V5.5L7 9z" fill="var(--u-ink)" stroke="none"></path><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5"></path></svg>
+    <span class="u-sig"><span style="height:4px"></span><span style="height:6px"></span><span style="height:9px"></span><span style="height:12px"></span></span>
+    <span class="u-batt d-batt">
+      <svg class="d-batt-bolt" viewBox="0 0 24 24" style="width:10px;height:10px;fill:var(--u-ink)" hidden><path d="M13.5 2L4 14h6l-.5 8L20 10h-6z"></path></svg>
+      <span class="num d-batt-pct">68</span>
+    </span>
+  </span>
+</div>
+
+<header class="u-head">
+  <a class="u-brand" href="{{ url_for('home') }}"
+     {% if page == 'index' %}aria-current="page"{% endif %}>Parth Sharma</a>
+
+  <a class="u-round" href="{{ url_for('contact') }}" aria-label="New enquiry">
+    <svg class="u-icon" style="width:25px;height:25px;stroke-width:1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+  </a>
+  <a class="u-round" href="{{ url_for('archive') }}" aria-label="Search the archive">
+    <svg class="u-icon" style="width:23px;height:23px;stroke-width:1.9" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20.5 20.5l-4.6-4.6"></path></svg>
+  </a>
+  <button type="button" class="u-round" id="menu-open"
+          aria-haspopup="dialog" aria-expanded="false" aria-label="More">
+    <svg class="u-icon" style="width:22px;height:22px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"></circle><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"></circle></svg>
   </button>
-
-  <div class="nav-links" id="nav-links">
-    <a href="{{ url_for('home') }}" {% if page == 'index' %}aria-current="page"{% endif %}>Index</a>
-    <a href="{{ url_for('archive') }}" {% if page == 'archive' %}aria-current="page"{% endif %}>Archive</a>
-    <a href="{{ url_for('series_index') }}" {% if page == 'series' %}aria-current="page"{% endif %}>Series</a>
-    <a href="{{ url_for('about') }}" {% if page == 'about' %}aria-current="page"{% endif %}>About</a>
-    <a href="{{ url_for('contact') }}" {% if page == 'contact' %}aria-current="page"{% endif %}>Contact</a>
-    <a class="btn btn-primary" href="{{ url_for('contact') }}">Commission</a>
-  </div>
-</nav>
+</header>
+</div>

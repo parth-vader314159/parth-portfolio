@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     media_dir: Path = Field(default=PROJECT_ROOT / "media")
     max_upload_bytes: int = Field(default=25 * 1024 * 1024)
 
+    # --- media in object storage ---
+    # Naming a bucket moves uploads off the local disk, which is what makes
+    # free hosting viable: a free web service rebuilds its filesystem on every
+    # deploy. Leave s3_bucket empty and everything stays under media_dir.
+    s3_bucket: str = Field(default="")
+    s3_endpoint_url: str = Field(default="")
+    s3_access_key_id: str = Field(default="")
+    s3_secret_access_key: str = Field(default="")
+    s3_region: str = Field(default="auto")
+    # The hostname the bucket is readable at — photographs are served from
+    # there directly, never proxied through the app.
+    s3_public_base_url: str = Field(default="")
+
     # --- site content shown in the UI ---
     contact_email: str = Field(default="parth314159@gmail.com")
     contact_phone: str = Field(default="+91 7988412754")
@@ -46,6 +59,8 @@ class Settings(BaseSettings):
     contact_studio: str = Field(default="Thapar, Patiala")
     bookings_open: bool = Field(default=True)
     years_shooting: int = Field(default=5)
+    # Shown in the series "Shot on" fact and under the isolated frame.
+    shot_on: str = Field(default="Phone, handheld")
 
     @field_validator("database_url")
     @classmethod
@@ -71,6 +86,10 @@ class Settings(BaseSettings):
         return v
 
     @property
+    def media_in_bucket(self) -> bool:
+        return bool(self.s3_bucket)
+
+    @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
 
@@ -81,6 +100,11 @@ def get_settings() -> Settings:
     if settings.is_production and settings.secret_key == "dev-only-insecure-change-me":
         raise RuntimeError(
             "SECRET_KEY must be set to a unique value when ENVIRONMENT=production"
+        )
+    if settings.s3_bucket and not settings.s3_public_base_url:
+        raise RuntimeError(
+            "S3_PUBLIC_BASE_URL must be set alongside S3_BUCKET — it is the "
+            "hostname photographs are served from"
         )
     return settings
 

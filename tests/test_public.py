@@ -1,6 +1,8 @@
 """Public pages and the JSON API."""
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.models import Category, Inquiry, InquiryStatus
@@ -28,15 +30,29 @@ def test_pages_render_with_no_content_at_all(client):
 
 def test_home_shows_computed_counts_not_the_mockup_numbers(client, content):
     body = client.get("/").text
-    # Three published frames in the fixture, not the canvas's 425.
-    assert "3 frames online" in body
+    # The stats band counts up from the database: three published frames in
+    # the fixture, not the canvas's 425.
+    assert 'data-count="3"' in body
     assert "425" not in body
 
 
 def test_archive_filters_by_category(client, content):
-    body = client.get("/archive?category=automobile").text
-    assert "Apex" in body
-    assert "Wingbeat" not in body
+    # Scoped to the grid: the v4 menu overlay previews the newest frame on
+    # every page, so a bare substring check would match that instead.
+    grid = _archive_grid(client.get("/archive?category=automobile").text)
+    assert "Apex" in grid
+    assert "Wingbeat" not in grid
+
+
+def _archive_grid(body: str) -> str:
+    """Just the picture tiles, without the surrounding shell.
+
+    Anchored between the grid's id and the footer that always follows it —
+    the grid is a div of divs, so there is no closing tag to match on.
+    """
+    match = re.search(r'id="archive-grid".*?class="foot-bar"', body, re.S)
+    assert match, "archive grid not found in response"
+    return match.group(0)
 
 
 def test_archive_ignores_unknown_category(client, content):
@@ -147,3 +163,27 @@ def test_api_stats_counts_replied_inquiries_as_commissions(client, db, content):
     assert stats["frames_online"] == 3
     assert stats["commissions"] == 1
     assert stats["ongoing_series"] == 2
+
+
+def test_photo_exposure_reaches_the_viewer(client, db, content):
+    """The v4 viewer shows an Exposure reading; it comes off the photograph."""
+    photo = add_photo(db, "Late Braking", Category.automobile, position=90)
+    photo.exposure = "1/1000 · f/2.8"
+    db.commit()
+
+    grid = _archive_grid(client.get("/archive").text)
+    assert 'data-exposure="1/1000 · f/2.8"' in grid
+
+    item = next(
+        p for p in client.get("/api/photos").json()["items"] if p["title"] == "Late Braking"
+    )
+    assert item["exposure"] == "1/1000 · f/2.8"
+    assert item["subject"] == "Automobile"
+
+
+def test_menu_overlay_is_on_every_page(client, content):
+    """The overlay is the only navigation below 900px, so it must always render."""
+    for path in ["/", "/archive", "/series", "/about", "/contact"]:
+        body = client.get(path).text
+        assert 'class="menu"' in body, path
+        assert 'id="menu-open"' in body, path

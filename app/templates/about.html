@@ -1,39 +1,66 @@
 {% extends "base.html" %}
-{% from "_macros.html" import plate with context %}
+{% from "_macros.html" import tile with context %}
 {% block title %}About — {{ site.name }}{% endblock %}
 {% block description %}Patiala-based photographer. Automotive, wildlife, street and portrait commissions across Punjab, Haryana and Delhi NCR.{% endblock %}
 
 {% block content %}
-{# ── About — artboard 2e ─────────────────────────────────────────────────── #}
-<div class="about-grid">
-  {{ plate(portrait, sizes="(max-width:900px) 380px, 38vw", classes="about-portrait", placeholder="Portrait of me") }}
-  <div>
-    <span class="pp-kick">About</span>
-    <h1 class="display-md">Patiala, a long lens, and no patience for staged pictures.</h1>
-    <p>I started by watching cars on screens and never really left the habit of chasing moving
-       things. Wildlife taught me to wait; street taught me to stop waiting. The abstract work is
-       what's left when I take everything recognisable out of the frame.</p>
-    <p>Available across Punjab, Haryana and Delhi NCR for automotive shoots, editorial commissions
-       and portraits. I deliver colour-graded RAWs, not filters.</p>
+{# The Gallery's "Collections" tab: the story card, the counters, the specs. #}
+<div class="u-sec">
+  <h1>Stories</h1>
+</div>
 
-    <div class="spec-list">
-      <div class="spec-row"><span class="pp-kick pp-kick--dim">Shoots</span><b>{{ shoot_kinds|join(' · ') }}</b></div>
-      <div class="spec-row"><span class="pp-kick pp-kick--dim">Published</span><b>Wallmag Magazine</b></div>
-      <div class="spec-row"><span class="pp-kick pp-kick--dim">Based</span><b>{{ site.contact_studio }}</b></div>
+<div class="u-body">
+  <div class="u-card" style="padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,52vw),1fr))">
+    {# 4/5 is the canvas's ratio; the cap stops it from running the whole
+       screen on a wide monitor and pushing the rest below the fold. #}
+    <div style="aspect-ratio:4/5;max-height:62vh;background:var(--u-raise);position:relative;overflow:hidden">
+      {% if portrait %}
+      <img src="{{ portrait.src }}" srcset="{{ portrait.srcset }}" sizes="(max-width:560px) 100vw, 40vw"
+           width="{{ portrait.width }}" height="{{ portrait.height }}"
+           alt="{{ portrait.caption or portrait.title }}" loading="eager" decoding="async"
+           style="display:block;width:100%;height:100%;object-fit:cover">
+      {% endif %}
+    </div>
+    <div style="padding:clamp(20px,3vw,32px)">
+      <span class="lbl" style="color:var(--u-blue);font-size:10px">Story</span>
+      <h2 style="font:400 clamp(21px,2.6vw,29px)/1.14 var(--font-display);letter-spacing:-.024em;margin:12px 0 0;max-width:19ch">Patiala, a phone, and no patience for staged pictures.</h2>
+      <p style="font:400 15px/1.7 var(--font-body);letter-spacing:-.012em;margin:16px 0 0;color:var(--u-dim)">I started by watching cars on screens and never left the habit of chasing moving things. Wildlife taught me to wait; street taught me to stop waiting. The abstract work is what's left when I take everything recognisable out of the frame.</p>
+      <p style="font:400 15px/1.7 var(--font-body);letter-spacing:-.012em;margin:12px 0 0;color:var(--u-dim)">Available across Punjab, Haryana and Delhi NCR. Graded by hand, not filtered.</p>
+      <a class="u-chip" href="{{ url_for('contact') }}" style="margin-top:20px">Work with me</a>
     </div>
   </div>
-</div>
 
-{# Figures are computed, not written in — see services/gallery.site_stats. #}
-<div class="stats">
-  <div class="stat"><span class="stat-num pp-num">{{ stats.frames_online }}</span><span class="pp-kick pp-kick--dim">Frames online</span></div>
-  <div class="stat"><span class="stat-num pp-num">{{ stats.years_shooting }}</span><span class="pp-kick pp-kick--dim">Years shooting</span></div>
-  <div class="stat"><span class="stat-num pp-num">{{ stats.commissions }}</span><span class="pp-kick pp-kick--dim">Commissions</span></div>
-  <div class="stat"><span class="stat-num pp-num">{{ '%02d'|format(stats.ongoing_series) }}</span><span class="pp-kick pp-kick--dim">Ongoing series</span></div>
-</div>
+  {# The counters are read from the database, not the canvas's round numbers. #}
+  <div class="u-stats" style="margin-top:14px">
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.frames_online }}">{{ '%02d'|format(stats.frames_online) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Frames</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.ongoing_series }}">{{ '%02d'|format(stats.ongoing_series) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Albums</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.years_shooting }}">{{ '%02d'|format(stats.years_shooting) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Years</span></div>
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.commissions }}">{{ '%02d'|format(stats.commissions) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Commissions</span></div>
+  </div>
 
-<div class="cta-band">
-  <h2>Got a car, an animal, or a face worth a frame?</h2>
-  <a class="btn btn-ghost" href="{{ url_for('contact') }}">Book a shoot</a>
+  <div class="u-card" style="margin-top:14px;padding:6px 22px 10px">
+    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
+      <span class="lbl" style="color:var(--u-dim);font-size:10px">Subjects</span>
+      <span class="u-val">{{ shoot_kinds|join(' · ') }}</span>
+    </div>
+    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
+      <span class="lbl" style="color:var(--u-dim);font-size:10px">Published</span>
+      <span class="u-val">Wallmag Magazine</span>
+    </div>
+    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
+      <span class="lbl" style="color:var(--u-dim);font-size:10px">Based</span>
+      <span class="u-val">{{ site.contact_studio }}</span>
+    </div>
+    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
+      <span class="lbl" style="color:var(--u-dim);font-size:10px">Elsewhere</span>
+      <a class="u-link" href="https://instagram.com/{{ site.contact_instagram|replace('@','') }}" rel="me noopener" target="_blank" style="overflow-wrap:anywhere">{{ site.contact_instagram }}</a>
+    </div>
+  </div>
+
+  {% if strip %}
+  <div class="u-shots" style="margin-top:14px">
+    {% for photo in strip %}{{ tile(photo, sizes="(max-width:560px) 50vw, 20vw") }}{% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

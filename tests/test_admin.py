@@ -147,6 +147,33 @@ def test_update_photo_fields(auth_client, db):
     assert photo.is_published is False
 
 
+def test_admin_writes_the_exposure_strap(auth_client, db):
+    """The viewer's Exposure cell is only ever filled from the admin form."""
+    photo = add_photo(db, "Exposure Round Trip", Category.automobile)
+    fields = {"title": photo.title, "category": "automobile", "is_published": "on"}
+
+    auth_client.post(
+        f"/admin/photos/{photo.id}",
+        data={**fields, "exposure": "1/1000 · f/2.8"},
+        follow_redirects=False,
+    )
+    db.refresh(photo)
+    assert photo.exposure == "1/1000 · f/2.8"
+
+    # The form is rendered with the saved value, so an edit starts from it.
+    assert 'value="1/1000 · f/2.8"' in auth_client.get("/admin/photos").text
+
+    # Clearing the field stores NULL rather than an empty string, so the
+    # viewer can tell "no exposure recorded" from "recorded as blank".
+    auth_client.post(
+        f"/admin/photos/{photo.id}",
+        data={**fields, "exposure": "   "},
+        follow_redirects=False,
+    )
+    db.refresh(photo)
+    assert photo.exposure is None
+
+
 def test_delete_photo_removes_files(auth_client, db):
     from app.config import settings
 

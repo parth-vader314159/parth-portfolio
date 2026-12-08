@@ -1,43 +1,50 @@
-{# Photographic plate. One definition, used by every grid in the design. #}
-{% macro plate(photo, sizes="100vw", classes="", eager=false, placeholder="") -%}
+{# ── One UI (v5) ────────────────────────────────────────────────────────── #}
+
+{# An album cover on the Gallery's "Essential albums" screen. A real link, so
+   it works without script and can be opened in a new tab. #}
+{% macro album(s, sizes="(max-width:560px) 50vw, 25vw") -%}
+<a class="u-alb" href="{{ url_for('series_detail', slug=s.slug) }}">
+  <span class="u-alb-cover" style="aspect-ratio:4/4.6;border-radius:clamp(14px,1.8vw,21px)">
+    {%- set cover = s.thumbs[0] if s.thumbs else none -%}
+    {%- if cover -%}
+    <img src="{{ cover.src }}" srcset="{{ cover.srcset }}" sizes="{{ sizes }}"
+         width="{{ cover.width }}" height="{{ cover.height }}" alt=""
+         loading="lazy" decoding="async"
+         style="background:{{ cover.placeholder_color }}">
+    {%- endif -%}
+    <span class="u-alb-scrim"></span>
+    <span class="u-alb-cap">
+      <b>{{ s.title }}</b>
+      <span class="num">{{ s.photo_count }}</span>
+    </span>
+    <span class="u-alb-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:#111"><rect x="2" y="6" width="20" height="13" rx="2.6"></rect><circle cx="12" cy="12.5" r="3.6" fill="#fff"></circle></svg>
+    </span>
+  </span>
+</a>
+{%- endmacro %}
+
+{# A square picture tile in an album or the archive. Keeps the lightbox
+   data-* contract of plate(), so one viewer serves both. #}
+{% macro tile(photo, sizes="(max-width:560px) 50vw, 20vw", eager=false) -%}
   {%- if photo -%}
-  <a class="pp-plate {{ classes }}" href="{{ url_for('photo_detail', slug=photo.slug) }}"
+  <a class="u-thumb" href="{{ url_for('photo_detail', slug=photo.slug) }}"
      data-lightbox
      data-slug="{{ photo.slug }}"
      data-full="{{ photo.full }}"
      data-title="{{ photo.title }}"
      data-caption="{{ photo.caption or '' }}"
-     data-meta="{{ photo.category.label }}{% if photo.location %} · {{ photo.location }}{% endif %}"
+     data-subject="{{ photo.category.label }}"
+     data-year="{{ photo.year or '' }}"
+     data-exposure="{{ photo.exposure or '' }}"
+     data-series="{{ photo.series_title or '' }}"
      style="background:{{ photo.placeholder_color }}"
      aria-label="Open “{{ photo.title }}”">
-    <img src="{{ photo.src }}"
-         srcset="{{ photo.srcset }}"
-         sizes="{{ sizes }}"
+    <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="{{ sizes }}"
          width="{{ photo.width }}" height="{{ photo.height }}"
          alt="{{ photo.caption or photo.title }}"
-         loading="{{ 'eager' if eager else 'lazy' }}"
-         decoding="async"
+         loading="{{ 'eager' if eager else 'lazy' }}" decoding="async"
          {% if eager %}fetchpriority="high"{% endif %}>
   </a>
-  {%- else -%}
-  <div class="pp-plate pp-plate--empty {{ classes }}">{{ placeholder }}</div>
   {%- endif -%}
-{%- endmacro %}
-
-{# Non-interactive plate: thumbnails inside a row that is itself a link. #}
-{% macro thumb(photo, placeholder="") -%}
-  {%- if photo -%}
-  <span class="pp-plate" style="background:{{ photo.placeholder_color }}">
-    <img src="{{ photo.src if photo.width < 400 else photo.srcset.split(',')[0].strip().split(' ')[0] }}"
-         width="{{ photo.width }}" height="{{ photo.height }}"
-         alt="" loading="lazy" decoding="async" aria-hidden="true">
-  </span>
-  {%- else -%}
-  <span class="pp-plate pp-plate--empty">{{ placeholder }}</span>
-  {%- endif -%}
-{%- endmacro %}
-
-{# Segmented filter control (.seg), used by Archive and by the contact form. #}
-{% macro seg_link(label, href, active) -%}
-  <a class="seg-opt" href="{{ href }}" {% if active %}aria-pressed="true" aria-current="true"{% else %}aria-pressed="false"{% endif %}>{{ label }}</a>
 {%- endmacro %}

@@ -40,17 +40,36 @@ class SiteContext:
         self.contact_instagram = settings.contact_instagram
         self.contact_studio = settings.contact_studio
         self.bookings_open = settings.bookings_open
+        self.shot_on = settings.shot_on
 
 
 site_context = SiteContext()
 
 
+def menu_links(request: Request, counts: dict[str, str] | None = None) -> list[dict]:
+    """The five links in the full-screen overlay, numbered as the canvas has them."""
+    counts = counts or {}
+    return [
+        {"label": "Index", "href": request.url_for("home"), "meta": ""},
+        {"label": "Archive", "href": request.url_for("archive"), "meta": counts.get("archive", "")},
+        {"label": "Series", "href": request.url_for("series_index"), "meta": counts.get("series", "")},
+        {"label": "About", "href": request.url_for("about"), "meta": ""},
+        {"label": "Contact", "href": request.url_for("contact"), "meta": ""},
+    ]
+
+
 def base_context(request: Request, page: str, **extra) -> dict:
+    """Context every page needs. The overlay menu is part of the shell, so it
+    is built here — routes with a session pass `menu_counts`/`menu_photo` to
+    fill in the frame counts and the preview plate."""
+    counts = extra.pop("menu_counts", None)
     ctx = {
         "request": request,
         "page": page,
         "site": site_context,
         "current_year": datetime.now(timezone.utc).year,
+        "menu_links": menu_links(request, counts),
+        "menu_photo": None,
     }
     ctx.update(extra)
     return ctx

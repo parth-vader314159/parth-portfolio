@@ -143,6 +143,8 @@ class Photo(Base):
     )
     caption: Mapped[str | None] = mapped_column(Text, default=None)
     location: Mapped[str | None] = mapped_column(String(160), default=None)
+    # Shutter/aperture strap, shown by the viewer and the series plate note.
+    exposure: Mapped[str | None] = mapped_column(String(40), default=None)
 
     # Stored media. `filename` keys both the original and its derivatives.
     filename: Mapped[str] = mapped_column(String(255))

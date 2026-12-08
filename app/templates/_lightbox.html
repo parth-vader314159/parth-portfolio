@@ -1,18 +1,36 @@
-{# Opened by any [data-lightbox] plate. Native <dialog> so Esc and the
-   top layer come for free; site.js fills it and handles ←/→. #}
-<dialog class="lightbox" id="lightbox" aria-label="Photograph">
-  <div class="lightbox-bar">
-    <span class="pp-kick" id="lightbox-meta"></span>
-    <button type="button" class="btn btn-ghost" data-lightbox-close aria-label="Close">Close ✕</button>
+{# The Gallery's viewer. Opened by any [data-lightbox] tile. Native <dialog>:
+   Esc and the top layer are free; site.js fills it and handles ←/→.
+   The ids are unchanged, so site.js needs no rewiring. #}
+<dialog class="lb" id="lightbox" aria-label="Photograph">
+  <div class="lb-bar">
+    <button type="button" class="u-round" data-lightbox-close aria-label="Back to the gallery">
+      <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <span class="num" id="lb-pos" style="font:500 14px var(--font-body);color:var(--u-dim)"></span>
+    <span class="u-sr" id="lb-title"></span>
+    <span class="push" style="display:flex;gap:4px">
+      <button type="button" class="u-round" data-lightbox-prev aria-label="Previous picture">
+        <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <button type="button" class="u-round" data-lightbox-next aria-label="Next picture">
+        <svg class="u-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+    </span>
   </div>
-  <div class="lightbox-stage">
-    <button type="button" class="lightbox-nav lightbox-prev" data-lightbox-prev aria-label="Previous photograph">←</button>
-    <img id="lightbox-img" alt="">
-    <button type="button" class="lightbox-nav lightbox-next" data-lightbox-next aria-label="Next photograph">→</button>
+
+  <div class="lb-stage">
+    <img id="lb-img" alt="">
   </div>
-  <div class="lightbox-foot">
-    <span style="font-weight:800;font-size:16px" id="lightbox-title"></span>
-    <span class="spacer"></span>
-    <span class="pp-kick pp-num" id="lightbox-count"></span>
+
+  {# Filled by site.js from the tiles on the page behind. #}
+  <div class="lb-strip" id="lb-strip" aria-hidden="true"></div>
+
+  <div class="lb-foot">
+    <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Album</span><p id="lb-series"></p></div>
+    <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Subject</span><p id="lb-subject"></p></div>
+    <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Shot on</span><p>{{ site.shot_on }}</p></div>
+    <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Year</span><p class="num" id="lb-year"></p></div>
+    <div id="lb-exposure-cell"><span class="lbl" style="color:var(--u-dim);font-size:10px">Exposure</span><p class="num" id="lb-exposure"></p></div>
+    <a class="u-chip push" href="{{ url_for('contact') }}">Licence this frame</a>
   </div>
 </dialog>

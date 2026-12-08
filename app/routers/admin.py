@@ -149,6 +149,7 @@ async def photo_create(
     series_id: str = Form(""),
     caption: str = Form(""),
     location: str = Form(""),
+    exposure: str = Form(""),
     is_published: str = Form(""),
     is_featured: str = Form(""),
     upload: UploadFile = File(...),
@@ -178,6 +179,7 @@ async def photo_create(
         series_id=int(series_id) if series_id.isdigit() else None,
         caption=caption.strip() or None,
         location=location.strip() or None,
+        exposure=exposure.strip() or None,
         filename=stored.filename,
         width=stored.width,
         height=stored.height,
@@ -200,6 +202,7 @@ def photo_update(
     series_id: str = Form(""),
     caption: str = Form(""),
     location: str = Form(""),
+    exposure: str = Form(""),
     is_published: str = Form(""),
     is_featured: str = Form(""),
     position: str = Form(""),
@@ -225,6 +228,7 @@ def photo_update(
     photo.series_id = int(series_id) if series_id.isdigit() else None
     photo.caption = caption.strip() or None
     photo.location = location.strip() or None
+    photo.exposure = exposure.strip() or None
     photo.is_published = bool(is_published)
     photo.is_featured = bool(is_featured)
     if position.strip().lstrip("-").isdigit():

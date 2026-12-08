@@ -1,6 +1,7 @@
 """Server-rendered pages. One route per artboard in the design canvas."""
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
@@ -31,7 +32,21 @@ def _year_from(db: Session) -> int:
 def home(request: Request, db: Session = Depends(get_db)):
     series_list = gallery.list_series(db)
     hero = gallery.hero_photo(db)
-    featured = gallery.featured_photos(db, limit=3)
+    counts = gallery.category_counts(db)
+
+    # The canvas isolates one frame between the statement and the instrument.
+    featured = gallery.featured_photos(db, limit=2)
+    solo = featured[1] if len(featured) > 1 else (featured[0] if featured else None)
+
+    rows = []
+    for item in series_list:
+        out = gallery.to_series_out(item)
+        published = [p for p in item.photos if p.is_published]
+        out.thumbs = [gallery.to_photo_out(p) for p in published[:1]]
+        rows.append(out)
+
+    # "New — <series>, <year>": the most recent body of work.
+    latest = max(series_list, key=lambda x: x.year) if series_list else None
 
     return templates.TemplateResponse(
         request,
@@ -40,12 +55,17 @@ def home(request: Request, db: Session = Depends(get_db)):
             request,
             "index",
             hero=gallery.to_photo_out(hero) if hero else None,
-            featured=[gallery.to_photo_out(p) for p in featured],
-            recent=[gallery.to_photo_out(p) for p in gallery.recent_photos(db, 5)],
-            series_list=[gallery.to_series_out(s) for s in series_list],
-            series_count=len(series_list),
+            solo=gallery.to_photo_out(solo) if solo else None,
+            solo_index=(solo.position + 1) if solo else 1,
+            series_list=rows,
+            latest_series=gallery.to_series_out(latest) if latest else None,
+            subjects=[c.label for c in Category if counts.get(c.value)],
             stats=gallery.site_stats(db),
-            category_counts=gallery.category_counts(db),
+            # The grid under the albums on the Gallery's landing screen.
+            recent=[gallery.to_photo_out(p) for p in gallery.recent_photos(db, 8)],
+            category_counts=counts,
+            year_from=_year_from(db),
+            **gallery.menu_extras(db),
         ),
     )
 
@@ -81,6 +101,7 @@ def archive(
             categories=list(Category),
             category_counts=gallery.category_counts(db),
             year_from=_year_from(db),
+            **gallery.menu_extras(db),
         ),
     )
 
@@ -96,11 +117,6 @@ def series_index(request: Request, db: Session = Depends(get_db)):
         out.thumbs = [gallery.to_photo_out(p) for p in published[:3]]
         rows.append(out)
 
-    # The canvas shows the third series expanded beneath the contents table.
-    opened = series_list[2] if len(series_list) >= 3 else (series_list[0] if series_list else None)
-    opened_index = (series_list.index(opened) + 1) if opened else 0
-    opened_photos = [p for p in opened.photos if p.is_published] if opened else []
-
     return templates.TemplateResponse(
         request,
         "series_index.html",
@@ -108,10 +124,7 @@ def series_index(request: Request, db: Session = Depends(get_db)):
             request,
             "series",
             series_list=rows,
-            opened=gallery.to_series_out(opened) if opened else None,
-            opened_index=opened_index,
-            opened_cover=gallery.to_photo_out(opened_photos[0]) if opened_photos else None,
-            opened_plates=[gallery.to_photo_out(p) for p in opened_photos[1:4]],
+            **gallery.menu_extras(db),
         ),
     )
 
@@ -123,6 +136,18 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Series not found")
 
     photos = [p for p in series.photos if p.is_published]
+
+    # Position in the contents, and the series that follows it — both drive
+    # the canvas's "Series NN" label and its "Next —" button.
+    published = gallery.list_series(db)
+    ids = [x.id for x in published]
+    index = ids.index(series.id) + 1 if series.id in ids else 1
+    following = published[index % len(published)] if len(published) > 1 else None
+
+    # Location is read off the frames rather than stored on the series.
+    places = [p.location for p in photos if p.location]
+    location = Counter(places).most_common(1)[0][0] if places else None
+
     return templates.TemplateResponse(
         request,
         "series_detail.html",
@@ -130,8 +155,15 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
             request,
             "series",
             series=gallery.to_series_out(series),
+            series_index=index,
+            series_location=location,
+            next_series=gallery.to_series_out(following) if following else None,
             cover=gallery.to_photo_out(photos[0]) if photos else None,
-            plates=[gallery.to_photo_out(p) for p in photos[1:]],
+            # v5's album screen is a full grid, not a cover plus a pair.
+            photos=[gallery.to_photo_out(p) for p in photos],
+            # The chip row across the top switches between albums.
+            siblings=[gallery.to_series_out(x) for x in published],
+            **gallery.menu_extras(db),
         ),
     )
 
@@ -164,6 +196,7 @@ def photo_detail(slug: str, request: Request, db: Session = Depends(get_db)):
             photo=gallery.to_photo_out(photo),
             series=gallery.to_series_out(series) if series and series.is_published else None,
             related=[gallery.to_photo_out(p) for p in related],
+            **gallery.menu_extras(db),
         ),
     )
 
@@ -188,13 +221,23 @@ def about(request: Request, db: Session = Depends(get_db)):
             portrait=gallery.to_photo_out(portrait) if portrait else None,
             stats=gallery.site_stats(db),
             shoot_kinds=shoot_kinds or ["Automotive", "Wildlife", "Street", "Portrait"],
+            strip=[
+                gallery.to_photo_out(p)
+                for p in gallery.recent_photos(db, 3)
+                if portrait is None or p.id != portrait.id
+            ],
+            **gallery.menu_extras(db),
         ),
     )
 
 
-def _contact_context(request: Request, **extra) -> dict:
+def _contact_context(request: Request, db: Session | None = None, **extra) -> dict:
     values = {"name": "", "email": "", "shoot_type": ShootType.automotive.value, "brief": ""}
     values.update(extra.pop("values", {}))
+    if db is not None:
+        closing = gallery.hero_photo(db)
+        extra.setdefault("closing", gallery.to_photo_out(closing) if closing else None)
+        extra.update(gallery.menu_extras(db))
     return base_context(
         request,
         "contact",
@@ -209,10 +252,16 @@ def _contact_context(request: Request, **extra) -> dict:
 
 
 @router.get("/contact", response_class=HTMLResponse, name="contact")
-def contact(request: Request, sent: bool = False, email: str = ""):
+def contact(
+    request: Request,
+    sent: bool = False,
+    email: str = "",
+    db: Session = Depends(get_db),
+):
     return templates.TemplateResponse(
         request,
-        "contact.html", _contact_context(request, sent=sent, sent_email=email)
+        "contact.html",
+        _contact_context(request, db=db, sent=sent, sent_email=email),
     )
 
 
@@ -243,6 +292,7 @@ def contact_submit(
             "contact.html",
             _contact_context(
                 request,
+                db=db,
                 values=submitted,
                 errors=errors,
                 form_error="Please check the highlighted fields.",
@@ -258,6 +308,7 @@ def contact_submit(
             "contact.html",
             _contact_context(
                 request,
+                db=db,
                 values=submitted,
                 form_error="You've sent a few already — try again in a minute.",
             ),

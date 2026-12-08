@@ -43,6 +43,14 @@ def to_photo_out(photo: Photo) -> PhotoOut:
     out.src = images.src_for(photo.filename, 1024)
     out.srcset = images.srcset_for(photo.filename, photo.width)
     out.full = images.full_src_for(photo.filename)
+    # The viewer footer wants a year and a series name; prefer the date the
+    # frame was taken, and fall back to the series it belongs to.
+    if photo.captured_at is not None:
+        out.year = photo.captured_at.year
+    elif photo.series is not None:
+        out.year = photo.series.year
+    out.series_title = photo.series.title if photo.series is not None else None
+    out.subject = photo.category.label
     return out
 
 
@@ -198,3 +206,19 @@ def site_stats(db: Session) -> SiteStats:
         commissions=commissions,
         ongoing_series=series_count,
     )
+
+
+def menu_extras(db: Session) -> dict:
+    """Counts and the preview plate for the full-screen navigation overlay."""
+    counts = category_counts(db)
+    series_total = db.scalar(
+        select(func.count()).select_from(Series).where(Series.is_published.is_(True))
+    ) or 0
+    latest = recent_photos(db, 1)
+    return {
+        "menu_counts": {
+            "archive": str(counts["all"]),
+            "series": f"{series_total:02d}",
+        },
+        "menu_photo": to_photo_out(latest[0]) if latest else None,
+    }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ site.name }}{% endblock %}</title>
 <meta name="description" content="{% block description %}Photographer in Patiala, India — automobile, wildlife, street and abstract work, plus commissions.{% endblock %}">
-<meta name="theme-color" content="#1C1C1B">
+<meta name="theme-color" content="#0c0c0e">
 <link rel="canonical" href="{{ site.base_url }}{{ request.url.path }}">
 
 <meta property="og:site_name" content="{{ site.name }}">
@@ -14,23 +14,44 @@
 <meta property="og:description" content="{{ self.description() }}">
 {% block og_image %}{% endblock %}
 
+<link rel="preload" href="{{ url_for('static', path='fonts/zodiak-400.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', path='css/ds.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='css/site.css') }}">
 <link rel="icon" href="{{ url_for('static', path='img/favicon.svg') }}" type="image/svg+xml">
+<noscript><style>
+  /* Nothing adds .in without script, so reveal everything up front rather
+     than leaving the page's copy stranded at opacity 0. */
+  [data-reveal], [data-reveal-wipe] { opacity: 1 !important; animation: none !important; }
+  .prog { display: none !important; }
+  /* The home page's opening sequence is script-driven. Without it, drop the
+     phone screens and the scroll track and let the hero stand as a plain
+     header above the Gallery, which needs no script at all. */
+  .dev-screen, .dev-open, .dev-track { display: none !important; }
+  /* Nothing unlocks without script, so don't invite it. */
+  #stage-hint, #stage-hint + *, .pulse-dot { display: none !important; }
+  .dev-sticky { position: static !important; height: 78vh !important; min-height: 440px; }
+  body[data-page="index"] .u-chrome { opacity: 1 !important; }
+</style></noscript>
 {% block head %}{% endblock %}
 </head>
 <body data-page="{{ page }}">
 <a class="skip-link" href="#main">Skip to content</a>
-<div class="shell">
-  {% include "_nav.html" %}
-  <main id="main" tabindex="-1">
-    {% block content %}{% endblock %}
-  </main>
-  {% include "_tabbar.html" %}
-</div>
 
+{# Scroll progress — decorative. v5 drops v4's bespoke cursor: One UI is a
+   touch language, and a custom cursor fights it. #}
+<div class="prog" id="prog" aria-hidden="true"></div>
+
+{% include "_nav.html" %}
+
+<main id="main" tabindex="-1">
+  {% block content %}{% endblock %}
+</main>
+
+{% include "_tabbar.html" %}
+{% include "_menu.html" %}
 {% block lightbox %}{% include "_lightbox.html" %}{% endblock %}
 
 <script src="{{ url_for('static', path='js/site.js') }}" defer></script>

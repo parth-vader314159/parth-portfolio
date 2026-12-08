@@ -1,7 +1,44 @@
-{# Bottom tab bar — artboard 2g. Phone widths only (see site.css). #}
-<div class="tabbar" role="navigation" aria-label="Sections">
-  <a href="{{ url_for('home') }}" {% if page == 'index' %}aria-current="page"{% endif %}>Index</a>
-  <a href="{{ url_for('archive') }}" {% if page == 'archive' %}aria-current="page"{% endif %}>Archive</a>
-  <a href="{{ url_for('about') }}" {% if page == 'about' %}aria-current="page"{% endif %}>About</a>
-  <a href="{{ url_for('contact') }}" {% if page == 'contact' %}aria-current="page"{% endif %}>Contact</a>
-</div>
+{# One UI bottom tab bar — v5's primary navigation, on every page.
+
+   The canvas's four tabs are Pictures / Albums / Collections / Menu, which
+   scroll a single page. Here each one is a real link to the route it stands
+   for, so the bar works without script and deep links keep working.
+
+   The glyphs are traced off the Gallery's own bar: Pictures and Collections
+   are drawn in outline, Albums is solid with the spine and the page cut out
+   of it, and the selected tab sits in a pill that takes in the label as well
+   as the icon. #}
+{% macro tabicon(key) -%}
+<svg class="u-icon u-icon--tab" viewBox="0 0 24 24" aria-hidden="true">
+  {%- if key == 'archive' -%}
+  <path d="M6.9 3.9h10.3a3 3 0 0 1 3 3v10.3a3 3 0 0 1-3 3H6.9a3 3 0 0 1-3-3V6.9a3 3 0 0 1 3-3Z"/>
+  <circle cx="8.2" cy="9.15" r="1.9" stroke-width="1.55"/>
+  <path d="M4.3 19.0 8.3 13.65 11.15 16.05 15.65 11.2 19.1 13.65"/>
+  {%- elif key == 'series' -%}
+  <path class="f" fill-rule="evenodd" d="M7 3h1.75v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z
+           M9.6 3H17a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9.6V3Z
+           M12.5 6.9h4.1a.8.8 0 0 1 0 1.6h-4.1a.8.8 0 0 1 0-1.6Z"/>
+  {%- elif key == 'about' -%}
+  <path d="M6.9 3.9h10.3a3 3 0 0 1 3 3v10.3a3 3 0 0 1-3 3H6.9a3 3 0 0 1-3-3V6.9a3 3 0 0 1 3-3Z"/>
+  <path class="f" d="M12.9 4h5v7.75a.6.6 0 0 1-1 .45l-1.5-1.45-1.5 1.45a.6.6 0 0 1-1-.45V4Z"/>
+  {%- else -%}
+  <path d="M4.2 7.2h15.6M4.2 12h15.6M4.2 16.8h15.6" stroke-width="1.9"/>
+  {%- endif -%}
+</svg>
+{%- endmacro %}
+<nav class="u-tabbar" aria-label="Primary">
+  <div>
+    {% set tabs = [
+      ('archive', url_for('archive'), 'Pictures'),
+      ('series', url_for('series_index'), 'Albums'),
+      ('about', url_for('about'), 'Collections'),
+      ('contact', url_for('contact'), 'Menu')
+    ] %}
+    {% for key, href, label in tabs %}
+    <a class="u-tab" href="{{ href }}"
+       {% if page == key %}aria-current="page"{% endif %}>
+      <span class="u-tab-in"><i>{{ tabicon(key) }}</i>{{ label }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</nav>
