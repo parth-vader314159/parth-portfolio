@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import mimetypes
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -126,6 +127,27 @@ class S3Storage:
 _PICTURES = {".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif"}
 
 
+@lru_cache(maxsize=1)
+def _tls_context() -> ssl.SSLContext:
+    """A TLS context that can actually verify a certificate.
+
+    `urllib` asks OpenSSL for the system trust store, and on a python.org
+    build for macOS there is nothing at the path it looks in — every HTTPS
+    call fails to verify rather than failing to connect, which reads like a
+    network fault and is not one. certifi carries the authorities, so use it
+    where it is installed and fall back to the platform's own store (Linux
+    images, where this deploys, do have one).
+
+    Verification is never disabled: an upload carries the account's secret.
+    """
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
 def _cloudinary_kind(key: str) -> str:
     return "image" if Path(key).suffix.lower() in _PICTURES else "raw"
 
@@ -207,7 +229,7 @@ class CloudinaryStorage:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=60, context=_tls_context()) as response:
                 json.load(response)
         except urllib.error.HTTPError as exc:  # surface Cloudinary's own reason
             raise RuntimeError(
@@ -229,7 +251,7 @@ class CloudinaryStorage:
                 method="DELETE",
             )
             try:
-                with urllib.request.urlopen(request, timeout=30) as response:
+                with urllib.request.urlopen(request, timeout=30, context=_tls_context()) as response:
                     response.read()
             except urllib.error.HTTPError as exc:
                 # 404 simply means nothing of that kind is stored here.

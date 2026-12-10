@@ -16,5 +16,8 @@ pillow==11.1.0
 # needs nothing but the standard library. Imported lazily, so this is dead
 # weight unless S3_BUCKET is set.
 boto3==1.35.92
+# Certificate authorities for the Cloudinary uploads, which go out over
+# plain urllib — a python.org macOS build ships no usable system trust store.
+certifi==2026.7.22
 itsdangerous==2.2.0
 slowapi==0.1.9

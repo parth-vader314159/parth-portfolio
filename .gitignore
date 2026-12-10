@@ -25,3 +25,5 @@ __pycache__/
 .vscode/
 dist/
 public/
+.env.backup-*
+vercel-env.txt
