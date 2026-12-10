@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # there directly, never proxied through the app.
     s3_public_base_url: str = Field(default="")
 
+    # Set while rendering the site to static files. Templates and the script
+    # use it to drop the parts that need a server: the enquiry form posts to
+    # a mail client instead, and the gallery reads a JSON file rather than
+    # calling an API that will not be there.
+    static_build: bool = Field(default=False)
+
     # --- Cloudinary, the production store ---
     # Preferred over the S3 settings above when set. It is here because it is
     # the only storage on this stack that is free permanently and asks for no

@@ -168,9 +168,9 @@ Before going live:
 
 ## Deploying (free)
 
-> **Never deployed anything before?** [DEPLOY.md](DEPLOY.md) is the same
-> process written out click by click, with the exact buttons to press. This
-> section is the terse version.
+> **Deploying?** The site publishes to GitHub Pages as static files —
+> see [DEPLOY.md](DEPLOY.md). The server-based deploy described below still
+> works, but every free host that runs a server now requires a card.
 
 
 Three free accounts, none of which expire or ask for a card, and nothing of

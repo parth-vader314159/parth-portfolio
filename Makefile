@@ -23,3 +23,11 @@ migration:
 
 build:
 	docker build -t parth-portfolio .
+
+# Render the public site to ./dist as plain files.
+static:
+	BASE_URL=$${BASE_URL:-https://parth-vader314159.github.io} .venv/bin/python -m scripts.build_static
+
+# Render it and push it live to GitHub Pages.
+publish:
+	./scripts/publish.sh

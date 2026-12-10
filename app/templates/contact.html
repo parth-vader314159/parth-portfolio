@@ -12,7 +12,8 @@
 
 <div class="u-body">
   <div class="u-cards">
-    <form class="u-card" id="inquiry-form" method="post" action="{{ url_for('contact_submit') }}"
+    <form class="u-card" id="inquiry-form" method="post"
+          action="{% if static_build %}mailto:{{ site.contact_email }}{% else %}{{ url_for('contact_submit') }}{% endif %}"
           novalidate style="padding:clamp(20px,3vw,30px)">
       <span class="lbl" style="color:var(--u-blue);font-size:10px">Enquiry</span>
       <h2 style="font:400 clamp(21px,2.6vw,28px)/1.14 var(--font-display);letter-spacing:-.024em;margin:12px 0 0;max-width:16ch">Tell me what needs shooting.</h2>

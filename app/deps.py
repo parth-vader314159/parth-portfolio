@@ -89,6 +89,7 @@ def base_context(request: Request, page: str, **extra) -> dict:
         "request": request,
         "page": page,
         "site": site_context,
+        "static_build": settings.static_build,
         "current_year": datetime.now(timezone.utc).year,
         "menu_links": menu_links(request, counts),
         "menu_photo": None,

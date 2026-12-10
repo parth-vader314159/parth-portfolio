@@ -337,6 +337,37 @@
       return "/api/photos?" + params.toString();
     }
 
+    /* Published as files, there is no API to page through. The whole
+       category ships as one document and the slicing happens here, which
+       keeps every caller below working on the same page object the server
+       used to return. A portfolio's worth of metadata is a few tens of
+       kilobytes, so it is fetched once and kept. */
+    var STATIC = document.body.getAttribute("data-static") === "1";
+    var catalogue = {};
+
+    function staticPage(category, offset, limit) {
+      var key = category || "all";
+      var cached = catalogue[key];
+      var got = cached
+        ? Promise.resolve(cached)
+        : fetch("/data/photos-" + key + ".json", { headers: { Accept: "application/json" } })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.json();
+            })
+            .then(function (doc) { catalogue[key] = doc; return doc; });
+
+      return got.then(function (doc) {
+        var items = doc.items.slice(offset, offset + limit);
+        return {
+          items: items,
+          total: doc.items.length,
+          offset: offset,
+          has_more: offset + items.length < doc.items.length
+        };
+      });
+    }
+
     function renderEmpty(category) {
       grid.innerHTML =
         '<div class="u-card" style="grid-column:1/-1;padding:clamp(22px,3vw,32px)">' +
@@ -372,13 +403,15 @@
 
     function load(category, offset, append) {
       setBusy(true);
-      return fetch(apiUrl(category, offset, append ? 12 : 13), {
-        headers: { Accept: "application/json" }
-      })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        })
+      var limit = append ? 12 : 13;
+      var request = STATIC
+        ? staticPage(category, offset, limit)
+        : fetch(apiUrl(category, offset, limit), { headers: { Accept: "application/json" } })
+            .then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.json();
+            });
+      return request
         .then(function (page) {
           if (!append) {
             if (!page.items.length) { renderEmpty(category); afterRender(page); return; }
@@ -549,6 +582,33 @@
         return;
       }
       if (!window.fetch) return; // let the plain POST happen
+
+      /* Published as files, nothing is listening to receive a brief. Rather
+         than drop it, hand the whole thing to the visitor's mail client with
+         the fields already filled in — they press send, and it arrives as an
+         ordinary email. The form validates first, exactly as before, so what
+         gets handed over is complete. */
+      if (document.body.getAttribute("data-static") === "1") {
+        e.preventDefault();
+        var to = form.getAttribute("action").replace(/^mailto:/, "");
+        var body =
+          "Name: " + form.elements.name.value + "\n" +
+          "Email: " + form.elements.email.value + "\n" +
+          "Shoot type: " + form.elements.shoot_type.value + "\n\n" +
+          form.elements.brief.value + "\n";
+        window.location.href =
+          "mailto:" + to +
+          "?subject=" + encodeURIComponent("Shoot enquiry — " + form.elements.name.value) +
+          "&body=" + encodeURIComponent(body);
+
+        var sent = document.createElement("p");
+        sent.className = "u-note u-note--ok";
+        sent.setAttribute("role", "status");
+        sent.innerHTML = "<b>Your mail app should be opening.</b> Press send there and it reaches me directly.";
+        form.prepend(sent);
+        sent.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        return;
+      }
 
       e.preventDefault();
       submit.disabled = true;
