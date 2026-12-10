@@ -796,37 +796,48 @@
           var lng = ge[a0] >= ge[a1] ? a0 : a1;
           glassAx = { k: kk, lng: lng, sht: lng === a0 ? a1 : a0 };
 
-          /* A Galaxy's display runs to 96% of the body's length and 93% of
-             its width. The file's screen mesh stops well short of that one
-             way and runs past it the other, which left the lock screen in a
-             7% frame no phone has — so measure the body in the glass's own
-             frame and set the display against that instead. */
+          /* Where the display sits. The screen panel in the file is the
+             display, and measured in the glass's own frame it is exact —
+             unlike a box fitted round the whole model, which hidden
+             geometry inflates past the phone you can actually see. What
+             the panel leaves between itself and the body is the bezel, and
+             on this model that comes out at 3.2% of the body's width all
+             the way round, which is an S26's to within a hair.
+
+             The panel is a shade squarer than 19.5:9, so trim it to shape:
+             keep its length, let the short side give. The 0.5% that comes
+             off is far thinner than the bezel it sits inside. */
           var toGlass = new THREE.Matrix4().copy(glass.matrixWorld).invert();
           var phone = new THREE.Box3().setFromObject(model).applyMatrix4(toGlass);
-          var pExt = phone.getSize(new THREE.Vector3());
           var pCtr = phone.getCenter(new THREE.Vector3());
-          var pe = [pExt.x, pExt.y, pExt.z], pc = [pCtr.x, pCtr.y, pCtr.z];
+          var pc = [pCtr.x, pCtr.y, pCtr.z];
+
+          var sAx = glassAx.sht, lAx = glassAx.lng;
+          var dispL = ge[lAx], dispS = dispL * 9 / 19.5;
+          if (dispS > ge[sAx]) { dispS = ge[sAx]; dispL = dispS * 19.5 / 9; }
 
           glassMid = gm.slice();
           glassHalf = [ge[0] / 2, ge[1] / 2, ge[2] / 2];
-          [a0, a1].forEach(function (a) {
-            var want = pe[a] * 0.96;
-            if (want <= ge[a]) return;
-            glassMid[a] = pc[a];
-            glassHalf[a] = want / 2;
-          });
+          glassHalf[sAx] = dispS / 2;
+          glassHalf[lAx] = dispL / 2;
 
-          /* And then the shape of it, which is the S26's and not the file's:
-             19.5:9. The mesh is a little squarer than that — squat enough to
-             read as the wrong phone — so take the largest 19.5:9 rectangle
-             that still fits inside the front, which is the long side's to
-             give. Everything downstream reads its aspect off this, so the
-             DOM box, the One UI breakpoint and the mapped quad all agree. */
-          var hl = glassHalf[glassAx.lng], hs = glassHalf[glassAx.sht];
-          if (hl * 9 / 19.5 <= hs) hs = hl * 9 / 19.5;
-          else hl = hs * 19.5 / 9;
-          glassHalf[glassAx.lng] = hl;
-          glassHalf[glassAx.sht] = hs;
+          /* The file's own screen is lit, and it is not the shape of the one
+             we draw. Any sliver of it left outside ours reads as a pale seam
+             along the bezel — the white bar across the top. Put it out, so
+             the only thing lit on this phone is the interface, and leave it
+             glossy enough to keep catching the room. */
+          var gmt = glass.material;
+          if (gmt) {
+            gmt = glass.material = gmt.clone();
+            if (gmt.color) gmt.color.setHex(0x04040a);
+            if (gmt.emissive) gmt.emissive.setHex(0x000000);
+            if ("emissiveIntensity" in gmt) gmt.emissiveIntensity = 0;
+            gmt.map = null;
+            if ("emissiveMap" in gmt) gmt.emissiveMap = null;
+            if ("roughness" in gmt) gmt.roughness = 0.14;
+            if ("metalness" in gmt) gmt.metalness = 0;
+            gmt.needsUpdate = true;
+          }
 
           /* Which of the slab's two faces is the lit one: the one on the far
              side of the phone from its middle. Settled here rather than
@@ -1056,9 +1067,9 @@
     var times = $$(".d-time");
     var date = $("#d-date");
     var lockDate = $("#d-lock-date");
-    var carrier = $("#d-carrier");
-    var lockClock = $("#d-clock");
-    if (!secs && !times.length && !lockClock) return;
+    /* The lock clock is split so its colon can be drawn rather than typed. */
+    var lockH = $("#d-clock-h"), lockM = $("#d-clock-m");
+    if (!secs && !times.length && !lockH) return;
 
     function two(n) { return n < 10 ? "0" + n : String(n); }
 
@@ -1070,16 +1081,17 @@
       if (date) date.textContent = DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
       if (lockDate) lockDate.textContent = DAYS[d.getDay()] + ", " + MONTHS[d.getMonth()] + " " + d.getDate();
 
-      if (lockClock) lockClock.textContent = hh + ":" + mm;
+      if (lockH) lockH.textContent = hh;
+      if (lockM) lockM.textContent = mm;
     }
     tick();
     setInterval(tick, 1000);
 
-    /* The network type is the closest honest stand-in for the carrier chip. */
-    if (carrier) {
-      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (conn && conn.effectiveType) carrier.textContent = conn.effectiveType.toUpperCase();
-    }
+    /* The band is the phone's own, not the visitor's: the device in the
+       screenshots is on 5G, and a browser's effectiveType reports the speed
+       of whatever link it happens to be on, which would relabel the phone
+       3G on a slow connection. The clock and the battery are the two things
+       read from the visitor's device; this is part of the picture. */
 
     /* Battery Status is Chromium-only. Where it is missing, drop the pill
        rather than show a number the device never reported. */

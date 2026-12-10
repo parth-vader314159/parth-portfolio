@@ -64,6 +64,10 @@
   /* Display type. The design system supplies --font-body/--font-heading;
      Zodiak sits on top of them for titles. */
   --font-display: "Zodiak", Georgia, "Times New Roman", serif;
+  /* The phone's clock face: rounded, geometric, heavy. Rounded system faces
+     where the platform has one, the body face everywhere else. */
+  --font-clock: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN",
+                "Varela Round", var(--font-body);
 
   /* Clearance for the fixed tab bar, so nothing ends underneath it. */
   --u-tabbar: 92px;
@@ -390,13 +394,30 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   position: absolute; inset: 0; display: block;
   background-size: cover; background-position: center;
 }
-.scr-wall img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.scr--home .scr-wall { filter: blur(30px) saturate(.8) brightness(.3); transform: scale(1.12); }
-.scr--lock .scr-wall::after {
-  content: ""; position: absolute; inset: 0;
-  background:
-    linear-gradient(180deg, rgba(14, 10, 24, .62) 0%, rgba(14, 10, 24, .3) 34%, transparent 56%, rgba(14, 10, 24, .42) 100%),
-    linear-gradient(180deg, rgba(14, 10, 24, .22), rgba(14, 10, 24, .22));
+.scr-wall img {
+  position: absolute; left: 50%; top: 50%;
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  transform: translate(-50%, -50%);
+}
+/* Neither screen touches it. The device blurs nothing and dims nothing —
+   the home screen carries the same picture as the lock screen, sharp, and
+   the white interface sits straight on top of it. */
+
+/* The hole-punch front camera, measured off the phone: a touch over 5% of
+   the display's short side across, sitting its own width-and-a-bit down
+   from the top edge, dead centre. Sized in cqw so it holds its proportion
+   at every window size, and drawn under the glass so the sheet's highlight
+   passes over it the way it passes over everything else. */
+.scr-punch {
+  position: absolute; z-index: 7; pointer-events: none;
+  left: 50%; top: 5.7cqw;
+  width: 5.4cqw; height: 5.4cqw;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #04040a;
+  box-shadow:
+    0 0 0 .18cqw rgba(0, 0, 0, .6),
+    inset 0 .2cqw .4cqw rgba(255, 255, 255, .07);
 }
 
 /* ── the glass over the interface ────────────────────────────────────────
@@ -437,7 +458,9 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .st {
   position: relative; z-index: 3; flex: none;
   display: flex; align-items: center; gap: 7px;
-  padding: clamp(7px, 1.6cqmin, 15px) clamp(13px, 3.4cqmin, 28px) clamp(2px, .7cqmin, 8px);
+  /* Clear of the display's rounded corners, which is where One UI starts
+     the row — tucked any closer and the carrier text rides the curve. */
+  padding: clamp(9px, 3.8cqmin, 26px) clamp(14px, 4.6cqw, 62px) clamp(3px, 1cqmin, 10px);
   color: #fff; font: 600 clamp(10.5px, 3.1cqmin, 15px)/1 var(--font-body);
   letter-spacing: -.01em;
 }
@@ -447,10 +470,21 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .st-dot { width: 4px; height: 4px; border-radius: 999px; background: #fff; opacity: .8; }
 .st-sig { display: flex; align-items: flex-end; gap: 1.5px; height: clamp(10px, 3.1cqmin, 15px); }
 .st-sig span { width: clamp(2px, .6cqmin, 3px); background: #fff; border-radius: 1px; display: block; }
-.st-wifi { position: relative; }
-.st-wifi b {
-  position: absolute; top: -5px; right: -4px;
-  font: 700 clamp(7px, 1.9cqmin, 9.5px) var(--font-body); color: #fff;
+.st-carrier {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip;
+  font-weight: 500;
+}
+/* The band in its box with the traffic arrows tucked under it. */
+.st-net { display: grid; justify-items: center; line-height: 1; }
+.st-net b {
+  border: clamp(1px, .32cqmin, 1.6px) solid currentColor;
+  border-radius: clamp(2px, .7cqmin, 3.5px);
+  padding: 0 clamp(1px, .3cqmin, 1.5px);
+  font: 700 clamp(6.5px, 1.95cqmin, 9.5px)/1.15 var(--font-body);
+}
+.st-net svg {
+  width: clamp(11px, 3.3cqmin, 16px); height: auto;
+  margin-top: clamp(-1px, -.08cqmin, 0px);
 }
 .st-batt {
   display: flex; align-items: center; justify-content: center; gap: 2px;
@@ -460,82 +494,67 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   font: 700 clamp(8.5px, 2.3cqmin, 11.5px)/1 var(--font-body);
 }
 .st-batt svg { width: clamp(8px, 2.1cqmin, 10.5px); height: clamp(8px, 2.1cqmin, 10.5px); }
+/* Power saving, which is how the phone runs. It gives way to the bolt the
+   moment the visitor's own device reports that it is charging. */
+.d-batt-leaf { transform: rotate(-8deg); }
+.d-batt:has(.d-batt-bolt:not([hidden])) .d-batt-leaf { display: none; }
 
-/* ══ lock screen ═══════════════════════════════════════════════════════ */
+/* ══ lock screen ═══════════════════════════════════════════════════════
+ * One centred column: the padlock, then the date and the weather, then the
+ * clock. The same column whichever way up the phone is held — the device
+ * does not move it to the side in landscape, it only has more room.
+ */
 .scr--lock { z-index: 2; color: #fff; }
 .lk-body {
   position: relative; z-index: 3; flex: 1; min-height: 0;
   display: flex; flex-direction: column; align-items: center;
   padding: 0 clamp(12px, 3.2cqw, 44px);
 }
-.lk-pad { display: grid; place-items: center; margin: clamp(5px, 1.5cqh, 16px) 0 clamp(4px, 1.1cqh, 12px); }
-.lk-pad svg { width: clamp(16px, 4.8cqmin, 26px); height: clamp(16px, 4.8cqmin, 26px); }
+.lk-pad { display: grid; place-items: center; margin: clamp(4px, 1.3cqh, 16px) 0 clamp(17px, 5.85cqh, 68px); }
+.lk-pad svg { width: clamp(14px, 4.2cqmin, 24px); height: clamp(14px, 4.2cqmin, 24px); }
 
-.lk-left { display: flex; flex-direction: column; align-items: center; width: 100%; }
-/* One type voice across both screens, and across the site: Zodiak. */
+.lk-meta {
+  display: flex; align-items: center; justify-content: center;
+  gap: clamp(7px, 2.2cqmin, 13px);
+  font: 500 clamp(13px, 9.1cqw, 54px)/1 var(--font-body); letter-spacing: -.008em;
+  color: #fff;
+}
+.lk-meta svg { width: clamp(17px, 10.2cqw, 60px); height: clamp(17px, 10.2cqw, 60px); }
+
+/* The clock is the device's, not the site's: a heavy rounded geometric face
+   rather than Zodiak, which is what the screen actually shows. */
 .lk-clock {
-  display: block;
-  font: 400 clamp(58px, 19cqmin, 210px)/1 var(--font-display);
-  letter-spacing: -.03em; color: #b9e3ae;
+  display: flex; align-items: center; justify-content: center;
+  margin-top: clamp(9px, 4.25cqh, 50px);
+  font: 800 clamp(58px, 31.3cqw, 240px)/1 var(--font-clock);
+  letter-spacing: -.012em; color: #fff;
   font-variant-numeric: tabular-nums;
 }
-.lk-meta {
-  display: flex; align-items: center; gap: clamp(8px, 2.6cqmin, 15px);
-  margin-top: clamp(-6px, -.5cqh, 0px);
-  font: 600 clamp(15px, 5.6cqmin, 32px)/1 var(--font-body); letter-spacing: -.012em;
-  color: #b9e3ae;
+.lk-clock b { font-weight: inherit; }
+/* Its colon is two rounded bars, not two dots. */
+.lk-colon {
+  display: flex; flex-direction: column; justify-content: center;
+  gap: .17em; margin: 0 .085em; flex: none;
 }
-.lk-meta svg { width: clamp(18px, 6cqmin, 34px); height: clamp(18px, 6cqmin, 34px); }
-
-.lk-widgets {
-  display: flex; align-items: stretch; justify-content: center;
-  gap: clamp(7px, 2.4cqmin, 14px); margin-top: clamp(12px, 2.8cqh, 34px);
-  max-width: 100%;
+.lk-colon::before,
+.lk-colon::after {
+  content: ""; display: block;
+  width: .115em; height: .2em; border-radius: 999px; background: currentColor;
 }
-.lk-w {
-  display: flex; align-items: center; gap: clamp(7px, 2.4cqmin, 14px);
-  padding: clamp(7px, 1.2cqh, 14px) clamp(9px, 3.4cqmin, 20px);
-  border-radius: clamp(13px, 4.6cqmin, 24px);
-  background: rgba(118, 124, 118, .46);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  color: #c6e8bc;
-}
-.lk-w--stack { flex-direction: column; gap: 2px; }
-.lk-w svg { display: block; }
-.lk-w-ico { width: clamp(24px, 8cqmin, 44px); height: clamp(24px, 8cqmin, 44px); flex: none; }
-.lk-w b { font: 600 clamp(12px, 3.5cqmin, 18px)/1 var(--font-body); letter-spacing: -.01em; }
-.lk-stats { display: grid; gap: clamp(2px, .5cqh, 6px); }
-.lk-stat { display: flex; align-items: center; gap: clamp(5px, 1.7cqmin, 10px); }
-.lk-stat svg { width: clamp(11px, 3.1cqmin, 16px); height: clamp(11px, 3.1cqmin, 16px); }
-.lk-stat span { font: 600 clamp(10.5px, 3cqmin, 15px)/1 var(--font-body); letter-spacing: -.01em; }
 
 .lk-foot {
   position: relative; z-index: 3; flex: none;
-  display: flex; align-items: center; gap: clamp(10px, 4.2cqmin, 24px);
-  padding: 0 clamp(12px, 3.2cqw, 40px) clamp(9px, 2cqh, 22px);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 clamp(14px, 6.2cqw, 74px) clamp(6px, 1.9cqh, 22px);
 }
 .lk-btn {
-  width: clamp(34px, 10.6cqmin, 58px); height: clamp(34px, 10.6cqmin, 58px); flex: none;
-  border-radius: clamp(11px, 3.4cqmin, 19px); display: grid; place-items: center;
-  background: rgba(118, 124, 118, .46);
+  width: clamp(36px, 14.7cqw, 86px); height: clamp(36px, 14.7cqw, 86px); flex: none;
+  border-radius: 999px; display: grid; place-items: center;
+  background: rgba(30, 15, 180, .42);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   color: #fff;
 }
-.lk-btn svg { width: 54%; height: 54%; }
-.lk-pill {
-  flex: 1; min-width: 0; display: flex; align-items: center;
-  gap: clamp(8px, 2.6cqmin, 16px); height: clamp(38px, 12cqmin, 66px);
-  padding: 0 clamp(12px, 4.2cqmin, 26px); border-radius: 999px;
-  background: rgba(118, 124, 118, .46);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  color: #fff; font: 400 clamp(13px, 3.9cqmin, 22px) var(--font-body); letter-spacing: -.012em;
-}
-.lk-pill i {
-  width: clamp(26px, 8cqmin, 44px); height: clamp(26px, 8cqmin, 44px); flex: none;
-  border-radius: 999px; display: grid; place-items: center;
-  background: linear-gradient(170deg, #ffd27a 0%, #f2f0ea 46%, #35c4f0 100%);
-}
-.lk-pill i svg { width: 62%; height: 62%; }
+.lk-btn svg { width: 52%; height: 52%; }
 
 /* ══ home screen ═══════════════════════════════════════════════════════ */
 .scr--home { z-index: 1; }
@@ -544,46 +563,51 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   display: flex; flex-direction: column;
   padding: 0 clamp(12px, 3.2cqw, 44px);
 }
+/* The clock widget: a violet card deep enough to read white off, with the
+   date near its top and the running time near its foot rather than the two
+   bunched in the middle. */
 .hm-clock {
-  margin: clamp(8px, 1.8cqh, 22px) 0 0;
-  padding: clamp(12px, 2.6cqh, 32px) clamp(14px, 5cqmin, 30px);
-  border-radius: clamp(18px, 7cqmin, 38px);
-  background: linear-gradient(180deg, rgba(10, 14, 12, .88), rgba(10, 14, 12, .66));
+  margin: clamp(10px, 4.45cqh, 54px) clamp(4px, 2.95cqw, 40px) 0;
+  min-height: clamp(76px, 22cqh, 240px);
+  padding: clamp(14px, 4.6cqh, 54px) clamp(14px, 5cqmin, 30px) clamp(12px, 3.6cqh, 44px);
+  border-radius: clamp(16px, 6.2cqmin, 40px);
+  background:
+    linear-gradient(145deg,
+      rgba(90, 52, 158, .90) 0%,
+      rgba(50, 8, 133, .93) 46%,
+      rgba(99, 60, 152, .90) 100%);
+  display: flex; flex-direction: column; justify-content: space-between;
   text-align: center; color: #fff;
 }
 .hm-date {
-  display: block; font: 500 clamp(10px, 3.1cqmin, 16px) var(--font-body);
-  letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .92);
+  display: block; font: 500 clamp(9px, 2.8cqmin, 15px) var(--font-body);
+  letter-spacing: .035em; text-transform: uppercase; color: #fff;
 }
 .hm-time {
-  display: block; margin-top: clamp(5px, 1.5cqh, 20px);
-  font: 400 clamp(28px, 14cqmin, 80px)/1 var(--font-display);
-  letter-spacing: -.022em; font-variant-numeric: tabular-nums;
+  display: block; margin-top: clamp(6px, 1.8cqh, 24px);
+  font: 500 clamp(26px, 10.6cqmin, 64px)/1 var(--font-body);
+  letter-spacing: -.012em; font-variant-numeric: tabular-nums;
 }
 .hm-gap { flex: 1; min-height: clamp(8px, 2.2cqh, 44px); }
 
 .hm-grid {
   display: grid; grid-template-columns: repeat(5, 1fr);
-  gap: clamp(9px, 2.4cqh, 28px) clamp(4px, 1.4cqw, 16px); justify-items: center;
+  gap: clamp(9px, 3.3cqh, 38px) clamp(2px, .8cqw, 10px); justify-items: center;
 }
 .app { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, .8cqh, 9px); }
 .app-art {
-  width: clamp(36px, 11.6cqmin, 68px); height: clamp(36px, 11.6cqmin, 68px);
-  border-radius: clamp(11px, 3.9cqmin, 23px); display: grid; place-items: center;
-  /* Samsung's themed-icon pack: one frosted plate, one white glyph. */
-  background: rgba(255, 255, 255, .19);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
-  color: #fff;
+  width: clamp(38px, 15cqmin, 88px); height: clamp(38px, 15cqmin, 88px);
+  display: grid; place-items: center;
 }
 .app-art svg { width: 56%; height: 56%; display: block; }
-/* The glyph itself: the device's own, lifted from a screenshot of the home
-   screen and painted through as a mask, so the plate behind it stays live
-   frosted glass instead of a frozen square of wallpaper. */
+/* The icons are the device's own, lifted whole out of a screenshot of its
+   home screen — each one its full-colour self, squircle and all, not a
+   silhouette painted onto a frosted plate. Nothing about them is restyled;
+   they are only cut out and scaled. */
 .app-art i {
-  display: block; width: 62%; height: 62%; background: #fff;
-  -webkit-mask: var(--g) center / contain no-repeat;
-  mask: var(--g) center / contain no-repeat;
+  display: block; width: 100%; height: 100%;
+  background: var(--g) center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(20, 8, 46, .22));
 }
 .app-name {
   font: 400 clamp(8px, 2.4cqmin, 13px) var(--font-body); color: #fff;
@@ -594,7 +618,7 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   display: flex; align-items: center; gap: clamp(8px, 3.2cqmin, 18px);
   height: clamp(36px, 11cqmin, 60px); margin-top: clamp(10px, 2.6cqh, 30px);
   padding: 0 clamp(12px, 4.2cqmin, 26px); border-radius: 999px;
-  background: rgba(16, 16, 18, .72);
+  background: rgba(40, 18, 118, .60);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .hm-search .g { width: clamp(17px, 4.8cqmin, 26px); height: clamp(17px, 4.8cqmin, 26px); flex: none; }
@@ -603,10 +627,10 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 
 .hm-dock {
   position: relative; z-index: 3; flex: none;
-  margin: clamp(9px, 2.2cqh, 24px) clamp(9px, 2.6cqw, 30px) clamp(8px, 1.6cqh, 18px);
+  margin: clamp(8px, 2.1cqh, 26px) clamp(9px, 2.6cqw, 30px) clamp(8px, 1.6cqh, 18px);
   padding: clamp(7px, 1.3cqh, 15px) clamp(7px, 2.2cqmin, 18px);
   border-radius: clamp(16px, 6.4cqmin, 36px);
-  background: rgba(120, 124, 130, .28);
+  background: rgba(255, 255, 255, .20);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center;
 }
@@ -626,11 +650,29 @@ body[data-page="index"] .u-chrome { opacity: 0; }
    on the display, not the window: the screen's shape is fixed for the whole
    sequence, so this is settled once and never flips mid-animation. */
 @container scr (min-aspect-ratio: 13/10) {
-  .lk-body { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: clamp(16px, 3.4cqw, 56px); padding-bottom: clamp(6px, 1.6cqh, 18px); }
-  .lk-clock { font-size: clamp(58px, 11.4cqw, 170px); }
-  .lk-widgets { margin-top: 0; flex-direction: column; align-items: stretch; justify-self: center; max-width: clamp(240px, 26cqw, 440px); }
-  .lk-w { justify-content: flex-start; }
-  .lk-w--stack { flex-direction: row; justify-content: flex-start; gap: clamp(7px, 2.4cqmin, 14px); }
+  /* A wallpaper belongs to the phone, not to the screen's contents: turn
+     the phone and the picture turns with it. Cropping the upright picture
+     to a landscape window instead would show only its washed-out middle
+     band, which is not what the device shows. */
+  .scr-wall img { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
+
+  /* The camera is in the phone, so turning the phone moves it: it rides
+     round to whichever edge the device's top has become. */
+  .scr-punch { left: 5.7cqh; top: 50%; width: 5.4cqh; height: 5.4cqh; }
+
+  /* Turned on its side the display is shorter, so the status row needs less
+     of it to sit where the device puts the row. */
+  .st { padding-top: clamp(8px, 2.9cqmin, 22px); }
+
+  /* The lock screen does not rearrange — the device keeps the one centred
+     column and simply has more room for it. Only the home screen, which has
+     a grid of icons to place, moves the clock beside the content. */
+  .lk-pad { margin: clamp(4px, 2.9cqh, 22px) 0 clamp(10px, 5.9cqh, 44px); }
+  .lk-meta { font-size: clamp(12px, 2.72cqw, 46px); }
+  .lk-meta svg { width: clamp(15px, 3.05cqw, 52px); height: clamp(15px, 3.05cqw, 52px); }
+  .lk-clock { margin-top: clamp(8px, 5.2cqh, 40px); font-size: clamp(52px, 9.8cqw, 205px); }
+  .lk-foot { padding: 0 clamp(14px, 11cqw, 150px) clamp(6px, 4.75cqh, 36px); }
+  .lk-btn { width: clamp(32px, 11.3cqmin, 76px); height: clamp(32px, 11.3cqmin, 76px); }
 
   .hm-body { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); align-items: center; gap: clamp(16px, 3.6cqw, 58px); }
   .hm-clock { margin: 0; }

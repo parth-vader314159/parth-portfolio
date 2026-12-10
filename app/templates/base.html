@@ -14,13 +14,13 @@
 <meta property="og:description" content="{{ self.description() }}">
 {% block og_image %}{% endblock %}
 
-<link rel="preload" href="{{ url_for('static', path='fonts/zodiak-400.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset('fonts/zodiak-400.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', path='css/ds.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', path='css/site.css') }}">
-<link rel="icon" href="{{ url_for('static', path='img/favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ asset('css/ds.css') }}">
+<link rel="stylesheet" href="{{ asset('css/site.css') }}">
+<link rel="icon" href="{{ asset('img/favicon.svg') }}" type="image/svg+xml">
 <noscript><style>
   /* Nothing adds .in without script, so reveal everything up front rather
      than leaving the page's copy stranded at opacity 0. */
@@ -54,7 +54,7 @@
 {% include "_menu.html" %}
 {% block lightbox %}{% include "_lightbox.html" %}{% endblock %}
 
-<script src="{{ url_for('static', path='js/site.js') }}" defer></script>
+<script src="{{ asset('js/site.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

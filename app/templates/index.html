@@ -52,6 +52,10 @@
        glass over the top of it. #}
     <div class="dev-screen" id="dev-screen" aria-hidden="true">
       {% include "_device.html" %}
+      {# The front camera. It is cut into the display, not into the bezel, so
+         it belongs here rather than to the render — and it travels with the
+         phone when the phone is turned on its side. #}
+      <span class="scr-punch" aria-hidden="true"></span>
       <span class="scr-glass" id="scr-glass"></span>
     </div>
 

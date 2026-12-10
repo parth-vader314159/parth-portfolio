@@ -15,6 +15,28 @@ from app.security import COOKIE_NAME, decode_access_token
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
+
+def asset(path: str) -> str:
+    """A static URL stamped with the file's own modification time.
+
+    Without this a browser holds on to a cached stylesheet, script or image
+    and the page keeps running yesterday's code — invisible in development,
+    where the markup reloads but the assets do not, and a wrong-looking site
+    in production for anyone who visited before a deploy. The stamp changes
+    only when the file does, so the cache still does its job the rest of the
+    time. The path is the mount's own, which keeps it usable from inside a
+    Jinja macro, where there is no request to ask.
+    """
+    url = f"/static/{path}"
+    try:
+        stamp = int((BASE_DIR / "static" / path).stat().st_mtime)
+    except OSError:
+        return url
+    return f"{url}?v={stamp}"
+
+
+templates.env.globals["asset"] = asset
+
 _NUMBER_WORDS = {
     0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five",
     6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten",

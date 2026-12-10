@@ -1,40 +1,48 @@
 {# ── The phone ───────────────────────────────────────────────────────────
    A recreation of the device the work is shot on: its lock screen, then its
-   home screen. Both are decorative — the real navigation is the tab bar and
-   the links below the sequence — so the whole thing is hidden from assistive
-   tech and inert to the keyboard.
+   home screen, traced off screenshots of the phone itself. Both are
+   decorative — the real navigation is the tab bar and the links below the
+   sequence — so the whole thing is hidden from assistive tech and inert to
+   the keyboard.
 
    The wallpaper is the texture lifted out of the phone model's own screen
    mesh, so when the camera pushes into the glass the picture does not change.
+   It is shown as it is, unblurred and undimmed on both screens, which is how
+   the device shows it.
 
    Two things here are true rather than drawn: the clock and the battery.
-   site.js fills .d-time, #d-secs, #d-date, #d-lock-date, #d-clock and every
-   .d-batt from the visitor's own device. #}
+   site.js fills .d-time, #d-secs, #d-date, #d-lock-date, #d-clock-h/m and
+   every .d-batt from the visitor's own device. #}
 
 {# ── the status bar, shared by both screens ───────────────────────────── #}
 {% macro statusbar(left_carrier=false) -%}
 <div class="st">
   {%- if left_carrier -%}
-  <span class="num" id="d-carrier">Wi-Fi</span>
+  <span class="st-carrier">5G</span>
   {%- else -%}
   <span class="num d-time">--:--</span>
   <span class="st-dot"></span>
   {%- endif -%}
   <span class="st-right">
-    {# starred (priority) mode #}
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"></path></svg>
-    {# muted #}
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor"></path><path d="M16 9.5l5 5M21 9.5l-5 5"></path></svg>
-    {# Wi-Fi, with the band badge #}
-    <span class="st-wifi">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 19.2l-2.6-3.2a4.1 4.1 0 0 1 5.2 0zM4.4 10.1A12 12 0 0 1 19.6 10l-1.9 2.3a9 9 0 0 0-11.4.1zM7.1 13.5a7.7 7.7 0 0 1 9.8 0l-1.9 2.3a4.8 4.8 0 0 0-6 0z"></path></svg>
-      <b class="num">5</b>
+    {# the network chip: band in a box, traffic arrows beneath it #}
+    <span class="st-net">
+      <b class="num">5G</b>
+      <svg viewBox="0 0 26 13" fill="currentColor" aria-hidden="true">
+        <path d="M6 1v8.2M6 10.6 2.6 6.9h6.8z"
+              stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"></path>
+        <path d="M6 10.6 2.6 6.9h6.8z"></path>
+        <path d="M18 12V3.8M18 .2l3.4 3.7h-6.8z"
+              stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"></path>
+        <path d="M18 .2l3.4 3.7h-6.8z"></path>
+      </svg>
     </span>
     {# mobile signal #}
-    <span class="st-sig"><span style="height:28%"></span><span style="height:50%"></span><span style="height:74%"></span><span style="height:100%"></span></span>
-    {# battery — filled from the device #}
+    <span class="st-sig"><span style="height:34%"></span><span style="height:56%"></span><span style="height:78%"></span><span style="height:100%"></span></span>
+    {# battery — filled from the device. The leaf is power saving, which is
+       how the phone in the screenshots is always running. #}
     <span class="st-batt d-batt" title="Battery">
       <svg class="d-batt-bolt" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M13.5 2L4 14h6l-.5 8L20 10h-6z"></path></svg>
+      <svg class="d-batt-leaf" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3.2c-7.6-1.1-13.9 1.5-15.4 6.6-.8 2.7-.1 5.3 1.6 7L4 20.5l1.6 1.4 2.6-3.6c1.9 1.1 4.3 1.2 6.6.2 4.7-2 7-8.3 5.7-15.3zM8.3 16.2c-.4-.3-.7-.6-1-1 2.4-3.9 6-6.6 10.3-8.1-1.3 4.7-4.6 8.4-9.3 9.1z"></path></svg>
       <span class="num d-batt-pct">--</span>
     </span>
   </span>
@@ -47,7 +55,7 @@
 {% macro app(slug, label, id=none) -%}
 <span class="app"{% if id %} id="{{ id }}"{% endif %}>
   <span class="app-art">
-    <i style="--g:url('{{ url_for('static', path='img/icons/' ~ slug ~ '.png') }}')"></i>
+    <i style="--g:url('{{ asset('img/icons/' ~ slug ~ '.png') }}')"></i>
   </span>
   {%- if label %}<span class="app-name">{{ label }}</span>{% endif -%}
 </span>
@@ -56,98 +64,50 @@
 {# ── the lock screen ──────────────────────────────────────────────────── #}
 <div class="scr scr--lock" id="scr-lock">
   <span class="scr-wall">
-    <img src="{{ url_for('static', path='img/device-wall.webp') }}"
+    <img src="{{ asset('img/device-wall.webp') }}"
          width="1278" height="2817" alt="" fetchpriority="high" decoding="async">
   </span>
 
   {{ statusbar(left_carrier=true) }}
 
   <div class="lk-body">
-    <div class="lk-left">
-      <span class="lk-pad">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="5" y="10.5" width="14" height="10" rx="3"></rect>
-          <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"></path>
-        </svg>
-      </span>
+    <span class="lk-pad">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="10.5" width="14" height="10" rx="3" fill="#fff" stroke="none"></rect>
+        <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"></path>
+      </svg>
+    </span>
 
-      {# The visitor's own time. #}
-      <span class="lk-clock num" id="d-clock">--:--</span>
-
-      <div class="lk-meta">
-        <span id="d-lock-date">Tue, Dec 8</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"></path>
-          <path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"></path>
-        </svg>
-        <span class="num">19°</span>
-      </div>
+    {# the date and the weather, above the clock as the device puts them #}
+    <div class="lk-meta">
+      <span id="d-lock-date">Thu, Dec 10</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"></path>
+        <path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"></path>
+      </svg>
+      <span class="num">20°</span>
     </div>
 
-    <div class="lk-widgets">
-      {# sleep score #}
-      <div class="lk-w lk-w--stack">
-        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round">
-          <path d="M6 27a15 15 0 1 1 28 0" opacity=".45"></path>
-          <path d="M6 27a15 15 0 0 1 6-12" stroke-width="4.6"></path>
-          <circle cx="15.5" cy="24" r="1.9" fill="currentColor" stroke="none"></circle>
-          <circle cx="24.5" cy="24" r="1.9" fill="currentColor" stroke="none"></circle>
-          <path d="M16.5 29.5h7" stroke-width="3"></path>
-        </svg>
-        <b class="num">67</b>
-      </div>
-
-      {# chance of rain #}
-      <div class="lk-w lk-w--stack">
-        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M6 20a14 14 0 0 1 28 0z" fill="currentColor" stroke="none"></path>
-          <path d="M20 20v11a4 4 0 0 1-8 0"></path>
-        </svg>
-        <b class="num">1%</b>
-      </div>
-
-      {# activity rings #}
-      <div class="lk-w">
-        <svg class="lk-w-ico" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round">
-          <path d="M20 32.5S7 24.6 7 16.4A6.4 6.4 0 0 1 20 13a6.4 6.4 0 0 1 13 3.4c0 8.2-13 16.1-13 16.1z" stroke-width="2.6" opacity=".5"></path>
-          <path d="M20 28.4S11.2 23 11.2 17.4A4.4 4.4 0 0 1 20 15a4.4 4.4 0 0 1 8.8 2.4c0 5.6-8.8 11-8.8 11z" stroke-width="2.6" opacity=".75"></path>
-          <path d="M20 24.4s-5.4-3.3-5.4-6.7A2.7 2.7 0 0 1 20 16.2a2.7 2.7 0 0 1 5.4 1.5c0 3.4-5.4 6.7-5.4 6.7z" stroke-width="2.6"></path>
-        </svg>
-        <div class="lk-stats">
-          <span class="lk-stat">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.3 2.2c1.7 0 2.6 1.3 2.6 3.1 0 2-1 3.3-1 5 0 1.4.8 2.2.8 3.4 0 1.5-1.3 2.4-2.9 2.4S5.9 15.1 5.9 13c0-2.3 1-3.4 1-5.4 0-1.6-.6-2.3-.6-3.3 0-1.3.9-2.1 3-2.1zM7 18.6c1.6 0 2.8.5 3.9.5.8 0 1.3-.2 1.8-.2.6 0 .9.4.9 1 0 1.2-1.6 2-4.3 2-2.5 0-4-.8-4-2 0-.8.6-1.3 1.7-1.3zM16.8 7.4c1.4 0 2.1 1 2.1 2.5 0 1.7-.8 2.8-.8 4.3 0 1.1.6 1.8.6 2.8 0 1.2-1 2-2.4 2s-2.4-.9-2.4-2.6c0-1.9.8-2.8.8-4.5 0-1.3-.5-1.9-.5-2.7 0-1.1.8-1.8 2.6-1.8z"></path></svg>
-            <span class="num">9,256</span>
-          </span>
-          <span class="lk-stat">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"></circle><path d="M12 7.4V12l3.1 1.9"></path></svg>
-            <span class="num">93</span>
-          </span>
-          <span class="lk-stat">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.9 2c.4 3.2-1.4 4.4-2.6 5.9-1.3 1.5-2.6 3-2.6 5.6a6.3 6.3 0 0 0 12.6 0c0-4.3-3.4-6.2-4.6-9.2-.5 1.6-1.6 2.3-2.5 3.2.3-1.9.3-3.6-.3-5.5zM8.9 14.6c.2 1.8 1 2.7 2.1 3.6-1.9.2-3.6-1-3.9-2.7-.2-1.1.2-2.3 1-3.1-.1.8-.1 1.6.8 2.2z"></path></svg>
-            <span class="num">289</span>
-          </span>
-        </div>
-      </div>
-    </div>
+    {# The visitor's own time. Hours and minutes are separate so the colon can
+       be drawn the way the device draws it — two rounded bars, not dots. #}
+    <span class="lk-clock" id="d-clock">
+      <b id="d-clock-h">--</b><i class="lk-colon"></i><b id="d-clock-m">--</b>
+    </span>
   </div>
 
   <div class="lk-foot">
     <span class="lk-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
-        <path d="M3 8.5h3.6L8.3 6h7.4l1.7 2.5H21v10H3z"></path><circle cx="12" cy="13.2" r="3.4"></circle>
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M9 3.6h6l1.4 2.2H20a1.8 1.8 0 0 1 1.8 1.8v10.6A1.8 1.8 0 0 1 20 20H4a1.8 1.8 0 0 1-1.8-1.8V7.6A1.8 1.8 0 0 1 4 5.8h3.6zM14 12.8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z"></path>
+        <circle cx="5.6" cy="9.3" r="1.25" fill="#5048c9"></circle>
       </svg>
     </span>
-    <span class="lk-pill">
-      <i>
-        <svg viewBox="0 0 24 24" fill="none" stroke="#2b2b2b" stroke-width="1.9" stroke-linecap="round">
-          <path d="M4 16.5h16M7 16.5a5 5 0 0 1 10 0M12 5v2.4M5.6 7.8l1.7 1.7M18.4 7.8l-1.7 1.7"></path>
-        </svg>
-      </i>
-      <span>Have a good day</span>
-    </span>
     <span class="lk-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
-        <path d="M8.5 3h7v3.2l-1.6 2v12.3h-3.8V8.2l-1.6-2z"></path><path d="M8.5 6.2h7"></path>
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M9.4 7.4h5.2v2.2l-1.3 1.7v9.1h-2.6v-9.1L9.4 9.6z"></path>
+        <circle cx="7.3" cy="4.4" r="1"></circle>
+        <circle cx="12" cy="3.1" r="1"></circle>
+        <circle cx="16.7" cy="4.4" r="1"></circle>
       </svg>
     </span>
   </div>
@@ -158,15 +118,17 @@
 {# ── the home screen ──────────────────────────────────────────────────── #}
 <div class="scr scr--home" id="scr-home">
   <span class="scr-wall">
-    <img src="{{ url_for('static', path='img/device-wall.webp') }}"
+    <img src="{{ asset('img/device-wall.webp') }}"
          width="1278" height="2817" alt="" loading="lazy" decoding="async">
   </span>
 
   {{ statusbar() }}
 
   <div class="hm-body">
+    {# The clock widget: a tinted card with the date at the top of it and the
+       running time at the foot, as the device lays it out. #}
     <div class="hm-clock">
-      <span class="hm-date" id="d-date">Tue, 8 Dec</span>
+      <span class="hm-date" id="d-date">Thu, 10 Dec</span>
       <span class="hm-time num" id="d-secs">--:--:--</span>
     </div>
 
