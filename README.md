@@ -168,6 +168,11 @@ Before going live:
 
 ## Deploying (free)
 
+> **Never deployed anything before?** [DEPLOY.md](DEPLOY.md) is the same
+> process written out click by click, with the exact buttons to press. This
+> section is the terse version.
+
+
 Three free accounts, none of which expire or ask for a card, and nothing of
 value stored on
 Render. That split is forced: Render gives a web service away but takes the
