@@ -168,7 +168,8 @@ Before going live:
 
 ## Deploying (free)
 
-Three free accounts, none of which expire, and nothing of value stored on
+Three free accounts, none of which expire or ask for a card, and nothing of
+value stored on
 Render. That split is forced: Render gives a web service away but takes the
 durable parts back — a free web service has no persistent disk and rebuilds
 its filesystem on every deploy, and a free Render Postgres is **deleted 30
@@ -178,7 +179,11 @@ days** after it is created.
 | --- | --- | --- |
 | The app | [Render](https://render.com) | sleeps after 15 min idle, ~1 min to wake |
 | The database | [Neon](https://neon.com) Postgres | 1 GB, no expiry |
-| The photographs | [Cloudflare R2](https://developers.cloudflare.com/r2/) | 10 GB, no egress charges |
+| The photographs | [Backblaze B2](https://www.backblaze.com/cloud-storage) | 10 GB, no expiry |
+
+None of the three asks for a card. Cloudflare R2 is the obvious choice for
+the bucket and is deliberately *not* used here: it makes you put a card on
+the account before it will enable R2 at all, free tier or not.
 
 `render.yaml` is a Blueprint describing the web service only. The database
 and the bucket are created by hand, once, and pasted into its environment.
@@ -193,18 +198,26 @@ and the bucket are created by hand, once, and pasted into its environment.
 `app/config.py` rewrites it to `postgresql+psycopg://…` on the way in, so
 paste it as-is.
 
-### 2. The photographs — Cloudflare R2
+### 2. The photographs — Backblaze B2
 
-1. Cloudflare dashboard → **R2** → **Create bucket**. R2 asks for a card to
-   enable it even though the first 10 GB are free.
-2. Bucket → **Settings** → **Public access**: either enable the `r2.dev`
-   development URL or attach a custom domain. Copy whichever hostname you
-   end up with — that is `S3_PUBLIC_BASE_URL`, and `<img src>` points at it,
-   so it has to be readable without credentials.
-3. R2 → **Manage API tokens** → **Create API token**, permission **Object
-   Read & Write**, scoped to this bucket. Copy the Access Key ID, the Secret
-   Access Key, and the S3 endpoint
-   (`https://<account-id>.r2.cloudflarestorage.com`).
+1. [backblaze.com](https://www.backblaze.com/cloud-storage) → sign up for
+   **B2 Cloud Storage**. Email and password only; no card.
+2. **Buckets → Create a Bucket.** The name is global across all of
+   Backblaze, so make it specific. Set **Files in Bucket** to **Public** —
+   `<img src>` points straight at the bucket, so it has to be readable
+   without credentials. That is `S3_BUCKET`.
+3. The bucket list shows an **Endpoint** like `s3.us-east-005.backblazeb2.com`.
+   `S3_ENDPOINT_URL` is that with `https://` in front, and `S3_REGION` is the
+   region inside it — `us-east-005` here. B2 signs with the real region, so
+   unlike R2 it cannot be left as `auto`.
+4. **Application Keys → Add a New Application Key.** Restrict it to this one
+   bucket, access **Read and Write**. `keyID` is `S3_ACCESS_KEY_ID` and
+   `applicationKey` is `S3_SECRET_ACCESS_KEY` — the secret is shown once, so
+   copy it now.
+5. For `S3_PUBLIC_BASE_URL`, upload any file through the B2 web UI, click it,
+   and copy the **Friendly URL** it shows you, minus the filename on the end.
+   Take it from the UI rather than assembling it by hand — B2 hands out more
+   than one public hostname shape and only the UI knows which is yours.
 
 ### 3. The app — Render
 
@@ -225,8 +238,8 @@ paste it as-is.
 
 The service sleeps after 15 minutes without traffic, and the first request
 afterwards waits roughly a minute for it to wake. Photographs are served
-from R2's own hostname rather than through the app, so once a page is open
-its images load at full speed regardless.
+from the bucket's own hostname rather than through the app, so once a page is
+open its images load at full speed regardless.
 
 Neon's compute also suspends after 5 minutes idle, but it resumes in
 milliseconds — you will not notice it.

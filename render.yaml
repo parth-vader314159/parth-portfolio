@@ -14,13 +14,16 @@
 # permanent free tiers of their own:
 #
 #   * the database      → Neon Postgres  (paste its URL into DATABASE_URL)
-#   * the photographs   → Cloudflare R2  (the S3_* variables below)
+#   * the photographs   → Backblaze B2   (the S3_* variables below)
+#
+# All three are free permanently and none of them asks for a card. R2 would
+# do the same job as B2 but demands a card before it will switch on at all.
 #
 # What is left on Render is just the stateless app, which it can rebuild from
 # this repo whenever it likes. The cost of the free plan is that the service
 # sleeps after 15 minutes without traffic and takes roughly a minute to wake.
-# Photographs are served straight from R2's own hostname, so they keep
-# loading even while the service is still waking up.
+# Photographs are served straight from the bucket's own hostname, so they
+# keep loading even while the service is still waking up.
 
 services:
   - type: web
@@ -66,20 +69,27 @@ services:
         sync: false
 
       # --- the photographs, which are not Render's either -------------------
-      # From the Cloudflare dashboard: R2 → your bucket.
+      # From the Backblaze dashboard: B2 Cloud Storage → Buckets. The bucket
+      # must be created Public.
       - key: S3_BUCKET
         sync: false
-      # https://<account-id>.r2.cloudflarestorage.com
+      # https:// + the Endpoint shown beside the bucket,
+      # e.g. https://s3.us-east-005.backblazeb2.com
       - key: S3_ENDPOINT_URL
         sync: false
-      # R2 → Manage API tokens → Create token, Object Read & Write.
+      # The region inside that endpoint, e.g. us-east-005. B2 signs with the
+      # real region, so this cannot be left as "auto".
+      - key: S3_REGION
+        sync: false
+      # Application Keys → Add a New Application Key, limited to this bucket,
+      # Read and Write. keyID here, applicationKey below.
       - key: S3_ACCESS_KEY_ID
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
-      # The bucket's public hostname — either its r2.dev development URL or a
-      # custom domain. This is what <img src> points at, so it must be
-      # readable without credentials.
+      # The bucket's public hostname: upload a file in the B2 UI, click it,
+      # and take the Friendly URL minus the filename. This is what <img src>
+      # points at, so it must be readable without credentials.
       - key: S3_PUBLIC_BASE_URL
         sync: false
 

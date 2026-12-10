@@ -47,7 +47,9 @@ class Settings(BaseSettings):
     s3_endpoint_url: str = Field(default="")
     s3_access_key_id: str = Field(default="")
     s3_secret_access_key: str = Field(default="")
-    s3_region: str = Field(default="auto")
+    # R2 accepts "auto"; Backblaze B2 and AWS sign with the real region and
+    # reject a placeholder, so there is no default worth having.
+    s3_region: str = Field(default="")
     # The hostname the bucket is readable at — photographs are served from
     # there directly, never proxied through the app.
     s3_public_base_url: str = Field(default="")
@@ -105,6 +107,12 @@ def get_settings() -> Settings:
         raise RuntimeError(
             "S3_PUBLIC_BASE_URL must be set alongside S3_BUCKET — it is the "
             "hostname photographs are served from"
+        )
+    if settings.s3_bucket and not settings.s3_region:
+        raise RuntimeError(
+            "S3_REGION must be set alongside S3_BUCKET — Backblaze B2 and AWS "
+            'sign requests with the real region (e.g. "us-east-005"); only '
+            'Cloudflare R2 accepts "auto"'
         )
     return settings
 
