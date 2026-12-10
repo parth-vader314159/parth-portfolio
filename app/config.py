@@ -97,9 +97,21 @@ class Settings(BaseSettings):
     @field_validator("media_dir")
     @classmethod
     def _ensure_media_dir(cls, v: Path) -> Path:
-        v.mkdir(parents=True, exist_ok=True)
-        (v / "originals").mkdir(exist_ok=True)
-        (v / "derived").mkdir(exist_ok=True)
+        """Make the upload folders, but never insist on them.
+
+        A serverless filesystem is read-only outside /tmp, so creating these
+        at import time would take the whole application down before it served
+        a byte — and on a deployment that keeps its photographs in a bucket
+        the folders are never opened anyway. Where they are needed, the first
+        upload fails loudly rather than silently; that is the right place for
+        the error, not here.
+        """
+        try:
+            v.mkdir(parents=True, exist_ok=True)
+            (v / "originals").mkdir(exist_ok=True)
+            (v / "derived").mkdir(exist_ok=True)
+        except OSError:
+            pass
         return v
 
     @property
