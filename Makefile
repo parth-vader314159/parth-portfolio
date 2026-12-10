@@ -31,3 +31,7 @@ static:
 # Render it and push it live to GitHub Pages.
 publish:
 	./scripts/publish.sh
+
+# Import folders of photographs as albums. FOLDER=path, add DRY=1 to preview.
+import:
+	.venv/bin/python -m scripts.import_photos $(FOLDER) $(if $(DRY),--dry-run,)

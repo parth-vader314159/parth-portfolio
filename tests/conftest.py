@@ -15,6 +15,14 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TMP / 'test.db'}"
 os.environ["MEDIA_DIR"] = str(_TMP / "media")
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["ENVIRONMENT"] = "test"
+# Force the local disk, whatever the developer's .env says. Without this the
+# suite uploads its fixtures to whatever real bucket happens to be configured
+# — slow, billable, and it leaves test images in an account someone is using
+# for actual work.
+os.environ["CLOUDINARY_CLOUD_NAME"] = ""
+os.environ["CLOUDINARY_API_KEY"] = ""
+os.environ["CLOUDINARY_API_SECRET"] = ""
+os.environ["S3_BUCKET"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 
