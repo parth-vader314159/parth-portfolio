@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     # there directly, never proxied through the app.
     s3_public_base_url: str = Field(default="")
 
+    # --- Cloudinary, the production store ---
+    # Preferred over the S3 settings above when set. It is here because it is
+    # the only storage on this stack that is free permanently and asks for no
+    # card: Cloudflare R2 and Backblaze B2 both want one before they will
+    # switch on, free allowance or not.
+    cloudinary_cloud_name: str = Field(default="")
+    cloudinary_api_key: str = Field(default="")
+    cloudinary_api_secret: str = Field(default="")
+
     # --- site content shown in the UI ---
     contact_email: str = Field(default="parth314159@gmail.com")
     contact_phone: str = Field(default="+91 7988412754")
@@ -89,7 +98,8 @@ class Settings(BaseSettings):
 
     @property
     def media_in_bucket(self) -> bool:
-        return bool(self.s3_bucket)
+        """True when photographs live off the app, so it need not serve them."""
+        return bool(self.cloudinary_cloud_name or self.s3_bucket)
 
     @property
     def is_production(self) -> bool:
@@ -107,6 +117,13 @@ def get_settings() -> Settings:
         raise RuntimeError(
             "S3_PUBLIC_BASE_URL must be set alongside S3_BUCKET — it is the "
             "hostname photographs are served from"
+        )
+    if settings.cloudinary_cloud_name and not (
+        settings.cloudinary_api_key and settings.cloudinary_api_secret
+    ):
+        raise RuntimeError(
+            "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET must be set alongside "
+            "CLOUDINARY_CLOUD_NAME — uploads are signed with them"
         )
     if settings.s3_bucket and not settings.s3_region:
         raise RuntimeError(

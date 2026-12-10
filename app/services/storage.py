@@ -12,10 +12,18 @@ code is gone the next time the site ships. The bucket outlives the service.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import mimetypes
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from base64 import b64encode
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
+from uuid import uuid4
 
 from app.config import settings
 
@@ -111,14 +119,137 @@ class S3Storage:
         return f"{self._public}/{key}"
 
 
+# Which Cloudinary resource type a key belongs to. Cloudinary stores and
+# serves pictures and arbitrary files down different paths, and the choice has
+# to be reproducible from the key alone — `url` is called long after the
+# upload, with nothing recorded but the key.
+_PICTURES = {".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif"}
+
+
+def _cloudinary_kind(key: str) -> str:
+    return "image" if Path(key).suffix.lower() in _PICTURES else "raw"
+
+
+def _cloudinary_id(key: str, kind: str) -> str:
+    """The public id for a key.
+
+    Cloudinary appends the format to an image's id and serves it back with the
+    extension on the end, so the id is the key without its suffix and the
+    delivery path is the key unchanged. Raw files keep theirs.
+    """
+    return key[: -len(Path(key).suffix)] if kind == "image" else key
+
+
+class CloudinaryStorage:
+    """Cloudinary, which gives storage and a CDN away without asking for a card.
+
+    The app has already done the image work by the time anything reaches here —
+    Pillow has resized and re-encoded every derivative — so this uploads the
+    finished bytes and serves them back untouched. No transformation is ever
+    requested, which is what keeps the free plan's credits going on storage and
+    bandwidth rather than on work already done.
+    """
+
+    API = "https://api.cloudinary.com/v1_1"
+    CDN = "https://res.cloudinary.com"
+
+    def __init__(self) -> None:
+        self._cloud = settings.cloudinary_cloud_name
+        self._key = settings.cloudinary_api_key
+        self._secret = settings.cloudinary_api_secret
+
+    # -- signing ---------------------------------------------------------
+    def _sign(self, params: dict[str, str]) -> str:
+        """Cloudinary's upload signature: the parameters, sorted, then the secret."""
+        packed = "&".join(f"{k}={params[k]}" for k in sorted(params))
+        return hashlib.sha1((packed + self._secret).encode()).hexdigest()
+
+    def _auth_header(self) -> str:
+        raw = f"{self._key}:{self._secret}".encode()
+        return "Basic " + b64encode(raw).decode()
+
+    # -- the Storage protocol --------------------------------------------
+    def put(self, key: str, data: bytes) -> None:
+        kind = _cloudinary_kind(key)
+        signed = {
+            # Delivery URLs here carry no version, and Cloudinary does not
+            # invalidate a versionless URL whose public id contains slashes —
+            # which all of ours do. Overwriting without this would leave the
+            # CDN serving the old bytes.
+            "invalidate": "true",
+            "overwrite": "true",
+            "public_id": _cloudinary_id(key, kind),
+            "timestamp": str(int(time.time())),
+        }
+        fields = dict(signed, api_key=self._key, signature=self._sign(signed))
+
+        boundary = uuid4().hex
+        body = bytearray()
+        for name, value in fields.items():
+            body += (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f"{value}\r\n"
+            ).encode()
+        body += (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{Path(key).name}"\r\n'
+            f"Content-Type: {mimetypes.guess_type(key)[0] or 'application/octet-stream'}"
+            "\r\n\r\n"
+        ).encode()
+        body += data
+        body += f"\r\n--{boundary}--\r\n".encode()
+
+        request = urllib.request.Request(
+            f"{self.API}/{self._cloud}/{kind}/upload",
+            data=bytes(body),
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                json.load(response)
+        except urllib.error.HTTPError as exc:  # surface Cloudinary's own reason
+            raise RuntimeError(
+                f"Cloudinary rejected {key}: {exc.code} {exc.read()[:300].decode(errors='replace')}"
+            ) from exc
+
+    def delete_prefix(self, prefix: str) -> None:
+        """Delete every object under a prefix, both kinds.
+
+        A photograph's derivatives are all pictures and its original may not
+        be, and the caller knows only the prefix — so ask about both rather
+        than guess.
+        """
+        for kind in ("image", "raw"):
+            query = urllib.parse.urlencode({"prefix": prefix})
+            request = urllib.request.Request(
+                f"{self.API}/{self._cloud}/resources/{kind}/upload?{query}",
+                headers={"Authorization": self._auth_header()},
+                method="DELETE",
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    response.read()
+            except urllib.error.HTTPError as exc:
+                # 404 simply means nothing of that kind is stored here.
+                if exc.code != 404:
+                    raise
+
+    def url(self, key: str) -> str:
+        return f"{self.CDN}/{self._cloud}/{_cloudinary_kind(key)}/upload/{key}"
+
+
 @lru_cache
 def get_storage() -> Storage:
-    """The configured backend. A bucket if one is named, the disk otherwise."""
+    """The configured backend: Cloudinary, a bucket, or the local disk."""
+    if settings.cloudinary_cloud_name:
+        return CloudinaryStorage()
     if settings.s3_bucket:
         return S3Storage()
     return LocalStorage()
 
 
 def using_bucket() -> bool:
-    """True when media is in object storage, so the app need not serve it."""
-    return bool(settings.s3_bucket)
+    """True when media is held off the app, so the app need not serve it."""
+    return settings.media_in_bucket

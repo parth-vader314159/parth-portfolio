@@ -12,7 +12,9 @@ email-validator==2.2.0
 pyjwt==2.10.1
 argon2-cffi==23.1.0
 pillow==11.1.0
-# S3-compatible object storage for uploaded photographs (Cloudflare R2).
+# Only for the optional S3 bucket backend — production uses Cloudinary, which
+# needs nothing but the standard library. Imported lazily, so this is dead
+# weight unless S3_BUCKET is set.
 boto3==1.35.92
 itsdangerous==2.2.0
 slowapi==0.1.9

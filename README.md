@@ -179,11 +179,14 @@ days** after it is created.
 | --- | --- | --- |
 | The app | [Render](https://render.com) | sleeps after 15 min idle, ~1 min to wake |
 | The database | [Neon](https://neon.com) Postgres | 1 GB, no expiry |
-| The photographs | [Backblaze B2](https://www.backblaze.com/cloud-storage) | 10 GB, no expiry |
+| The photographs | [Cloudinary](https://cloudinary.com) | 25 credits/month — 1 credit = 1 GB stored or 1 GB served |
 
-None of the three asks for a card. Cloudflare R2 is the obvious choice for
-the bucket and is deliberately *not* used here: it makes you put a card on
-the account before it will enable R2 at all, free tier or not.
+None of the three asks for a card, which is the whole reason the photographs
+are on Cloudinary rather than in an S3 bucket. Both obvious bucket choices
+were tried and rejected: **Cloudflare R2** and **Backblaze B2** each demand a
+card before they will switch on, free allowance or not. The app still speaks
+S3 if you ever want a bucket — set the `S3_*` variables instead and it will
+use them.
 
 `render.yaml` is a Blueprint describing the web service only. The database
 and the bucket are created by hand, once, and pasted into its environment.
@@ -198,32 +201,25 @@ and the bucket are created by hand, once, and pasted into its environment.
 `app/config.py` rewrites it to `postgresql+psycopg://…` on the way in, so
 paste it as-is.
 
-### 2. The photographs — Backblaze B2
+### 2. The photographs — Cloudinary
 
-1. [backblaze.com](https://www.backblaze.com/cloud-storage) → sign up for
-   **B2 Cloud Storage**. Email and password only; no card.
-2. **Buckets → Create a Bucket.** The name is global across all of
-   Backblaze, so make it specific. Set **Files in Bucket** to **Public** —
-   `<img src>` points straight at the bucket, so it has to be readable
-   without credentials. That is `S3_BUCKET`.
-3. The bucket list shows an **Endpoint** like `s3.us-east-005.backblazeb2.com`.
-   `S3_ENDPOINT_URL` is that with `https://` in front, and `S3_REGION` is the
-   region inside it — `us-east-005` here. B2 signs with the real region, so
-   unlike R2 it cannot be left as `auto`.
-4. **Application Keys → Add a New Application Key.** Restrict it to this one
-   bucket, access **Read and Write**. `keyID` is `S3_ACCESS_KEY_ID` and
-   `applicationKey` is `S3_SECRET_ACCESS_KEY` — the secret is shown once, so
-   copy it now.
-5. For `S3_PUBLIC_BASE_URL`, upload any file through the B2 web UI, click it,
-   and copy the **Friendly URL** it shows you, minus the filename on the end.
-   Take it from the UI rather than assembling it by hand — B2 hands out more
-   than one public hostname shape and only the UI knows which is yours.
+1. [cloudinary.com](https://cloudinary.com) → sign up. Email, Google or
+   GitHub; no card.
+2. The dashboard opens on **Programmable Media → Dashboard**. It shows a
+   **Cloud name**, an **API key** and an **API secret** (click to reveal).
+   Those are the three variables, and that is the whole setup — there is no
+   bucket to create and nothing to make public.
+
+The app has already resized and re-encoded every image with Pillow before it
+uploads, and it never asks Cloudinary for a transformation, so the credits go
+on storage and bandwidth rather than on work already done.
 
 ### 3. The app — Render
 
 1. Render dashboard → **New → Blueprint** → pick this repo → **Apply**.
 2. It will stop and ask for the variables marked `sync: false`. Fill in
-   `DATABASE_URL` from step 1 and the five `S3_*` values from step 2.
+   `DATABASE_URL` from step 1 and the three `CLOUDINARY_*` values from step 2.
+   Leave the `S3_*` ones empty.
 3. The first build runs `alembic upgrade head`, creating the schema, then
    `python -m app.bootstrap`, which does nothing yet.
 4. To create your admin login: service → **Environment** → set `ADMIN_EMAIL`
@@ -238,8 +234,8 @@ paste it as-is.
 
 The service sleeps after 15 minutes without traffic, and the first request
 afterwards waits roughly a minute for it to wake. Photographs are served
-from the bucket's own hostname rather than through the app, so once a page is
-open its images load at full speed regardless.
+from Cloudinary's CDN rather than through the app, so once a page is open its
+images load at full speed regardless.
 
 Neon's compute also suspends after 5 minutes idle, but it resumes in
 milliseconds — you will not notice it.
