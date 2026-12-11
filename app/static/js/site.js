@@ -273,6 +273,119 @@
       if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     });
 
+    /* ── swipe ──────────────────────────────────────────────────────────
+       The prev/next buttons are two small targets in a corner. On a phone
+       the gesture everyone reaches for is a swipe, and a photo viewer that
+       ignores one does not feel spare, it feels broken.
+
+       The frame tracks the finger rather than waiting for the gesture to
+       finish, which is the difference between moving a photo and asking for
+       the next one. Release decides: past a fifth of the width it steps,
+       and so does a short fast flick, because intent is obvious from speed
+       long before it is obvious from distance. Anything less settles back.
+       Dragging down dismisses, as it does in the Gallery this is dressed
+       as, and the backdrop thins on the way so it reads as putting the
+       photo back rather than sliding it off somewhere. */
+    var stage = dialog.querySelector(".lb-stage");
+    if (stage && img) {
+      var SLOP = 10, TAKE = 0.2, FLICK = 0.45, MIN_FLICK = 36, OUT = 190;
+      var sw = null;
+
+      function at(dx, dy, fade) {
+        img.style.transform = "translate3d(" + dx + "px," + dy + "px,0)";
+        if (fade != null) img.style.opacity = String(fade);
+      }
+      function home(animate) {
+        stage.classList.toggle("lb-settle", !!animate);
+        img.style.transform = "";
+        img.style.opacity = "";
+        dialog.style.removeProperty("--lb-veil");
+      }
+
+      /* Throw the current frame out, swap it, bring the next one in from
+         the far side. The two frames in sequence are what sells the step as
+         one movement instead of a cut. */
+      /* `width` is passed rather than read from `sw`: the gesture is cleared
+         the moment the finger lifts, and this function outlives it by the
+         length of the throw. Reaching back into it here threw inside the
+         timeout, which swallowed the rest of the animation and left the
+         incoming frame parked off-screen at zero opacity — a swipe that
+         stepped the title and lost the photograph. */
+      function commit(dir, width) {
+        if (reduceMotion) { step(dir); home(false); return; }
+        stage.classList.add("lb-settle");
+        at(-dir * width * 0.6, 0, 0);
+        setTimeout(function () {
+          step(dir);
+          stage.classList.remove("lb-settle");
+          at(dir * width * 0.34, 0, 0);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { home(true); });
+          });
+        }, OUT);
+      }
+
+      on(stage, "pointerdown", function (e) {
+        /* Touch and pen only. A mouse already has the buttons, the arrow
+           keys and the filmstrip, and a click-drag on a photo is how you
+           save it — taking that over would cost more than it adds. */
+        if (e.pointerType === "mouse") return;
+        sw = {
+          axis: null, x0: e.clientX, y0: e.clientY,
+          t0: Date.now(), w: stage.clientWidth || 1
+        };
+        stage.classList.remove("lb-settle");
+        try { stage.setPointerCapture(e.pointerId); } catch (err) { /* non-fatal */ }
+      });
+
+      on(stage, "pointermove", function (e) {
+        if (!sw) return;
+        var dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+
+        if (sw.axis === null) {
+          if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+          sw.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        }
+
+        if (sw.axis === "x") {
+          /* Resist at the edges of a single-photo set so the gesture
+             admits there is nowhere to go. */
+          at(plates.length < 2 ? dx * 0.25 : dx, 0, null);
+        } else if (dy > 0) {
+          at(dx * 0.3, dy, Math.max(0.25, 1 - dy / (sw.w * 0.9)));
+          dialog.style.setProperty("--lb-veil", String(Math.max(0, 1 - dy / 420)));
+        }
+      });
+
+      function finish(e) {
+        if (!sw) return;
+        var dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+        var axis = sw.axis, ms = Math.max(1, Date.now() - sw.t0);
+        var taken = sw.w * TAKE;
+
+        /* A flick is fast *and* goes somewhere. Speed alone promoted a
+           twitch during a tap into a step, because a few pixels over a few
+           milliseconds is, strictly, quick. */
+        var flicked = Math.abs(dx) > MIN_FLICK && Math.abs(dx) / ms > FLICK;
+
+        if (axis === "x" && plates.length > 1 && (Math.abs(dx) > taken || flicked)) {
+          commit(dx < 0 ? 1 : -1, sw.w);
+        } else if (axis === "y" &&
+                   (dy > sw.w * 0.3 || (dy > MIN_FLICK && dy / ms > FLICK))) {
+          home(true);
+          dialog.close();
+        } else {
+          home(true);
+        }
+        sw = null;
+      }
+      on(stage, "pointerup", finish);
+      on(stage, "pointercancel", function () { if (sw) { home(true); sw = null; } });
+
+      /* A fresh photo must not inherit the last one's offset. */
+      on(dialog, "close", function () { home(false); });
+    }
+
     on(dialog, "click", function (e) {
       if (e.target === dialog || e.target.classList.contains("lb-stage")) dialog.close();
     });
@@ -681,6 +794,18 @@
     // Don't spend a GL context on someone who asked for less motion.
     if (reduceMotion) { fail("Static view — motion reduced"); return; }
 
+    /* Nor about 1.7MB on someone who has said they are paying for every
+       byte, or whose connection would spend half a minute on it. The page
+       below is the real site and stands on its own, so the honest move is
+       to say the view is static rather than to hold the whole thing up for
+       a phone that is being turned decoratively. Chromium-only, and absent
+       elsewhere, which reads as "no stated objection" — the default. */
+    var link = navigator.connection;
+    if (link && (link.saveData || /^slow-2g$|^2g$/.test(link.effectiveType || ""))) {
+      fail("Static view — saving data");
+      return;
+    }
+
     var io = new IntersectionObserver(function (entries, self) {
       if (!entries.some(function (e) { return e.isIntersecting; })) return;
       self.disconnect();
@@ -939,18 +1064,43 @@
       var ro = new ResizeObserver(resize);
       ro.observe(host);
 
+      /* A finger has to be read before it is obeyed. `touch-action: pan-y`
+         lets the browser scroll the page on a vertical swipe, but it only
+         decides that once the gesture has committed, and until then the
+         moves arrive here too. Turning the phone on the way past would make
+         a scroll feel like a fight, so on touch the first few pixels decide:
+         mostly sideways turns the model, mostly up turns it loose and lets
+         the page move. A mouse keeps both axes — it is not trying to
+         scroll, and tilt is worth having where it costs nothing. */
+      var SLOP = 8;
+      var axis = null, originX = 0, originY = 0, coarse = false;
+
       on(canvas, "pointerdown", function (e) {
         dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
+        coarse = e.pointerType !== "mouse";
+        axis = coarse ? null : "x";
+        originX = lastX = e.clientX;
+        originY = lastY = e.clientY;
         try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* non-fatal */ }
         if (hint) hint.textContent = "Release to let it drift";
       });
+
       on(canvas, "pointermove", function (e) {
         if (!dragging) return;
+
+        if (axis === null) {
+          var dx = Math.abs(e.clientX - originX);
+          var dy = Math.abs(e.clientY - originY);
+          if (dx < SLOP && dy < SLOP) { lastX = e.clientX; lastY = e.clientY; return; }
+          axis = dx > dy ? "x" : "y";
+          if (axis === "y") { release(); return; }  // the page's gesture, not ours
+        }
+
         vel = (e.clientX - lastX) * 0.009;
         spin += vel;
-        tilt = Math.max(-0.5, Math.min(0.5, tilt + (e.clientY - lastY) * 0.005));
+        if (!coarse) {
+          tilt = Math.max(-0.5, Math.min(0.5, tilt + (e.clientY - lastY) * 0.005));
+        }
         lastX = e.clientX;
         lastY = e.clientY;
       });

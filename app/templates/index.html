@@ -3,6 +3,20 @@
 {% block title %}{{ site.name }} — automobile, wildlife, street, abstract{% endblock %}
 {% block og_image %}{% if hero %}<meta property="og:image" content="{{ site.base_url }}{{ hero.full }}">{% endif %}{% endblock %}
 
+{# The opening sequence needs three.js and the phone, and without these it
+   cannot even start asking for them: site.js has to arrive, parse and run
+   before its dynamic import fires, so the two largest files on the page
+   queue up behind the smallest. These hints hand the browser all three
+   requests while it is still reading the head, and the module ones warm the
+   same cache entry the import later resolves to — no second fetch. Only on
+   this page; no other one has a stage. #}
+{% block head %}
+<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.module.js') }}">
+<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.core.js') }}">
+<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}">
+<link rel="preload" href="{{ url_for('static', path='models/galaxy-s26.glb') }}" as="fetch" type="model/gltf-binary" crossorigin>
+{% endblock %}
+
 {% block content %}
 {# ── The opening sequence ─────────────────────────────────────────────────
    The site opens as the phone every frame on it was shot on. Six acts,

@@ -352,7 +352,12 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 }
 .dev-stage {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  display: block; touch-action: none;
+  /* pan-y, not none. The stage fills the screen for the whole opening
+     sequence, so on a phone your finger is always on top of it — and
+     `touch-action: none` claims every gesture for the canvas, which left
+     the page unscrollable on touch: the model turned and nothing moved.
+     Vertical belongs to the page, horizontal to the phone. */
+  display: block; touch-action: pan-y;
 }
 .dev-hero {
   /* In front of the phone: the headline is the page's, and the phone turns
@@ -915,7 +920,7 @@ a.row:focus-visible,
 
 .prog { position: fixed; left: 0; top: 0; height: 2px; background: var(--color-accent-2-700); z-index: 130; width: 0; }
 
-.stage { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.stage { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 .stage:active { cursor: grabbing; }
 .stage-hint { display: flex; align-items: center; gap: 12px; margin-top: 26px; }
 .stage-hint i { width: 20px; height: 2px; background: var(--color-accent-2-700); display: block; }
@@ -943,8 +948,27 @@ a.row:focus-visible,
   position: relative; display: grid; place-items: center; min-height: 0;
   margin: 0 clamp(10px, 2vw, 18px); border-radius: 22px;
   overflow: hidden; background: #000;
+  /* Every gesture inside the frame is ours — swipe across to step, down to
+     dismiss — and the dialog is modal, so there is nothing behind it that
+     wanted to scroll. The filmstrip below keeps its own panning. */
+  touch-action: none;
 }
-.lb-stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.lb-stage img {
+  max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;
+  /* Promoted while a drag is live so the frame tracks the finger on the
+     compositor instead of waiting on layout for every move. */
+  will-change: transform;
+}
+/* Present only between release and rest: during the drag the frame must sit
+   exactly where the finger is, with nothing smoothing it. */
+.lb-settle img {
+  transition: transform .3s cubic-bezier(.2, .9, .25, 1), opacity .3s ease-out;
+}
+
+/* Thins as a photo is dragged away, so a dismissal looks like the gallery
+   coming back rather than the photo going somewhere. JS sets the custom
+   property; absent it, the backdrop is its normal self. */
+.lb::backdrop { opacity: var(--lb-veil, 1); }
 
 /* The strip of every other frame on the page, as the canvas has it. */
 .lb-strip {
@@ -1127,6 +1151,57 @@ a.row:focus-visible,
   .push { margin-left: 0; }
 }
 
+/* ── press feedback ──────────────────────────────────────────────────────
+   One UI answers the touch before it answers the tap: what you press dips
+   under your finger and springs back when you let go. The trick is that the
+   two halves are not the same motion. Going down is near-instant, because
+   you caused it and any delay reads as lag. Coming back is slower and
+   overshoots a hair, which is what makes a surface feel elastic instead of
+   mechanical. One symmetric transition gives you neither — sluggish under
+   the thumb, dead on release.
+
+   Scale is scaled, so to speak: a 40px app icon can take 0.92 and still
+   look deliberate, while a full-width album card at the same value looks
+   like it fell over. Big surfaces move less.
+
+   The reduced-motion block at the end of this file flattens the timings;
+   the transform is dropped there too, since an instant jump to 0.92 and
+   back is precisely the kind of thing that setting is asking us not to do. */
+
+.u-chip, .btn, .btn-primary, .btn-ghost, .u-more, .lk-btn, .menu-link,
+.u-alb, .app, .u-icon--tab, [data-lightbox-prev], [data-lightbox-next] {
+  transition: transform .34s cubic-bezier(.22, 1.28, .32, 1),
+              filter    .22s ease-out;
+}
+
+.u-chip:active, .btn:active, .btn-primary:active, .btn-ghost:active,
+.u-more:active, .lk-btn:active, .menu-link:active, .u-alb:active, .app:active,
+.u-icon--tab:active, [data-lightbox-prev]:active, [data-lightbox-next]:active {
+  transition-duration: .07s, .07s;
+  transition-timing-function: ease-out, ease-out;
+}
+
+/* Small and tactile: these are meant to feel pressed. */
+.app:active, .u-icon--tab:active, .lk-btn:active,
+[data-lightbox-prev]:active, [data-lightbox-next]:active { transform: scale(.9); }
+.u-chip:active, .btn:active, .btn-primary:active,
+.btn-ghost:active, .u-more:active { transform: scale(.955); filter: brightness(1.12); }
+
+/* Large: a nudge and a lift, not a bounce. */
+.u-alb:active { transform: scale(.982); }
+.u-alb { transition: transform .34s cubic-bezier(.22, 1.28, .32, 1); }
+
+/* The thumb already dipped its image; give it the same two-speed curve. */
+.u-thumb > img { transition: transform .34s cubic-bezier(.22, 1.28, .32, 1); }
+.u-thumb:active > img { transform: scale(.95); transition-duration: .07s; }
+
+/* The grey flash Android paints over a tapped link fights all of the above,
+   and the states here are more specific about what was actually hit. */
+.u-chip, .btn, .btn-primary, .btn-ghost, .u-more, .lk-btn, .menu-link,
+.u-alb, .app, .u-icon--tab, .u-thumb, .u-link, .tlink {
+  -webkit-tap-highlight-color: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: .001s !important;
@@ -1136,4 +1211,10 @@ a.row:focus-visible,
   html { scroll-behavior: auto; }
   [data-reveal], [data-reveal-wipe] { opacity: 1; }
   .marq { animation: none; }
+  /* A press that snaps to 0.9 and back with no motion in between is worse
+     than no press feedback at all. Keep the brightness, drop the travel. */
+  .u-chip:active, .btn:active, .btn-primary:active, .btn-ghost:active,
+  .u-more:active, .lk-btn:active, .menu-link:active, .u-alb:active,
+  .app:active, .u-icon--tab:active, .u-thumb:active > img,
+  [data-lightbox-prev]:active, [data-lightbox-next]:active { transform: none; }
 }

@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.config import BASE_DIR, settings
 from app.deps import base_context, templates
@@ -37,6 +38,13 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json" if not settings.is_production else None,
 )
+
+# three.js is 2MB of JavaScript as it sits on disk and about a quarter of
+# that over the wire, which is the difference between a phone showing the
+# opening sequence and a phone showing nothing for several seconds. Text
+# compresses; the .glb and the WebP derivatives are already packed, and the
+# 500-byte floor keeps this off the small JSON the gallery polls.
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 # Only when media is on the local disk. With a bucket configured the photos

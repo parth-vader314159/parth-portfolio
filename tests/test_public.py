@@ -32,8 +32,14 @@ def test_home_shows_computed_counts_not_the_mockup_numbers(client, content):
     body = client.get("/").text
     # The stats band counts up from the database: three published frames in
     # the fixture, not the canvas's 425.
+    #
+    # Checked as the attribute rather than as a bare "425" anywhere in the
+    # page. Static URLs carry an mtime for cache-busting, and a Unix
+    # timestamp holding those three digits is roughly a one-in-fourteen
+    # event — a substring search failed this test at random, on a page that
+    # was perfectly correct, several times a year.
     assert 'data-count="3"' in body
-    assert "425" not in body
+    assert 'data-count="425"' not in body
 
 
 def test_archive_filters_by_category(client, content):
