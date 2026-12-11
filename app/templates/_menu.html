@@ -28,7 +28,7 @@
              alt="{{ menu_photo.caption or menu_photo.title }}" loading="lazy" decoding="async">
       </a>
       <p style="font:400 14.5px/1.6 var(--font-body);letter-spacing:-.012em;margin:14px 0 0;color:var(--u-dim)">
-        {{ menu_photo.title }}{% if menu_photo.series_title %} — from “{{ menu_photo.series_title }}”{% endif %}.
+        {{ menu_photo.title }}{% if menu_photo.series_title %}, from “{{ menu_photo.series_title }}”{% endif %}.
       </p>
       {% else %}
       <div class="u-card" style="aspect-ratio:4/3;margin-top:12px;display:grid;place-items:center;color:var(--u-dim);font:500 11px var(--font-heading);letter-spacing:.16em;text-transform:uppercase">No pictures yet</div>

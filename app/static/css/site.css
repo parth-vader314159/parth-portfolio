@@ -204,17 +204,31 @@ main:focus { outline: none; }
 }
 .u-brand:hover { color: var(--u-dim); }
 .u-brand:focus-visible { outline: 2px solid var(--u-blue); outline-offset: 4px; }
+/* The page's own status strip. It is the same instrument as the one drawn
+   on the phone above it, at a different size, so it takes the same clock
+   face and the same parts: band chip, bars, battery pill. The star and the
+   mute glyph that used to sit here said nothing about this site and nothing
+   about the device either. */
 .u-status {
   display: flex; align-items: center; gap: 7px;
   padding: 14px clamp(18px, 4vw, 30px) 0;
-  font: 600 14.5px var(--font-body); letter-spacing: -.01em;
+  font: 600 14.5px var(--font-clock); letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
 }
+.u-status .num { font-family: inherit; }
 .u-status .u-sig { display: flex; align-items: flex-end; gap: 1.5px; height: 12px; }
-.u-status .u-sig span { width: 2.5px; background: var(--u-ink); display: block; }
+.u-status .u-sig span { width: 2.5px; background: var(--u-ink); border-radius: 1px; display: block; }
+.u-status .u-net { display: grid; justify-items: center; line-height: 1; color: var(--u-ink); }
+.u-status .u-net b {
+  border: 1.3px solid currentColor; border-radius: 3px; padding: 0 1.4px;
+  font: 700 8px/1.15 var(--font-clock);
+}
+.u-status .u-net svg { width: 13px; height: auto; margin-top: -1px; }
 .u-status .u-batt {
-  display: flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  min-width: 29px; height: 16px; padding: 0 6px;
   border-radius: 999px; background: rgba(242, 242, 244, .22);
-  font: 700 10.5px var(--font-body);
+  font: 700 10.5px var(--font-clock); font-variant-numeric: tabular-nums;
 }
 
 /* Section heading row: title left, a blue text action right. */
@@ -392,6 +406,11 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   display: flex; flex-direction: column;
   overflow: hidden;
 }
+/* .num puts the site's display face on figures, which is right everywhere
+   except here: nothing on a phone's screen is set in a serif. Inside the
+   display every readout takes the face of whatever it sits in, and the
+   clock face is then applied deliberately below. */
+.scr .num { font-family: inherit; }
 
 /* The wallpaper: the texture lifted out of the model's own screen mesh, so
    the picture on the glass and the picture in the DOM are the same file. */
@@ -440,10 +459,27 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .scr-glass::before,
 .scr-glass::after {
   content: ""; position: absolute; inset: 0;
-  border-radius: inherit; opacity: var(--sheen, 0);
+  border-radius: inherit;
 }
+
+/* The reflection, over the interface rather than around it. Three things a
+   sheet of glass in a room actually does: a hotspot where the brightest
+   source sits, a long band swept across the diagonal, and a weaker answer
+   near the opposite corner. The model's own panel is matte now (see the
+   note in site.js), so this is the only reflection on the display and it
+   covers the picture, which is the point — a highlight that stops at the
+   edge of the screen reads as a frame, not as glass.
+
+   Screen blend so it brightens what is under it instead of fogging it:
+   white over the purple wallpaper stays purple, just lit. */
 .scr-glass::before {
+  mix-blend-mode: screen;
+  opacity: var(--glare, .34);
   background:
+    radial-gradient(58% 42% at 16% -8%,
+      rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .11) 42%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(42% 32% at 92% 104%,
+      rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 70%),
     linear-gradient(112deg,
       rgba(255, 255, 255, .16) 0%,
       rgba(255, 255, 255, .055) 16%,
@@ -452,11 +488,16 @@ body[data-page="index"] .u-chrome { opacity: 0; }
       rgba(255, 255, 255, .035) 84%,
       rgba(255, 255, 255, .11) 100%);
 }
+
+/* The rim. The bright inset along the top went with the white bar it was
+   adding to: the display's top edge sits under the bezel's shadow, so if
+   anything it is darker there, never lighter. What is left is the faint
+   containment line glass has against a frame. */
 .scr-glass::after {
+  opacity: var(--sheen, 0);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .1),
-    inset 0 1px 2px rgba(255, 255, 255, .16),
-    inset 0 -1px 2px rgba(255, 255, 255, .06);
+    inset 0 0 0 1px rgba(255, 255, 255, .07),
+    inset 0 1px 3px rgba(0, 0, 0, .28);
 }
 
 /* ── status bar ──────────────────────────────────────────────────────── */
@@ -466,8 +507,10 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   /* Clear of the display's rounded corners, which is where One UI starts
      the row — tucked any closer and the carrier text rides the curve. */
   padding: clamp(9px, 3.8cqmin, 26px) clamp(14px, 4.6cqw, 62px) clamp(3px, 1cqmin, 10px);
-  color: #fff; font: 600 clamp(10.5px, 3.1cqmin, 15px)/1 var(--font-body);
-  letter-spacing: -.01em;
+  /* The clock face, not the body face: the time up here and the time on the
+     lock screen are the same readout on the same device. */
+  color: #fff; font: 600 clamp(10.5px, 3.1cqmin, 15px)/1 var(--font-clock);
+  letter-spacing: -.01em; font-variant-numeric: tabular-nums;
 }
 .st-right { margin-left: auto; display: flex; align-items: center; gap: clamp(5px, 1.8cqmin, 9px); }
 .st i { display: block; }
@@ -525,6 +568,9 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   color: #fff;
 }
 .lk-meta svg { width: clamp(17px, 10.2cqw, 60px); height: clamp(17px, 10.2cqw, 60px); }
+/* Wraps the weather glyph so site.js can swap the artwork for the actual
+   sky without disturbing the row. */
+.lk-wx { display: flex; align-items: center; }
 
 /* The clock is the device's, not the site's: a heavy rounded geometric face
    rather than Zodiak, which is what the screen actually shows. */
@@ -588,9 +634,9 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   display: block; font: 500 clamp(9px, 2.8cqmin, 15px) var(--font-body);
   letter-spacing: .035em; text-transform: uppercase; color: #fff;
 }
-.hm-time {
+.scr .hm-time {
   display: block; margin-top: clamp(6px, 1.8cqh, 24px);
-  font: 500 clamp(26px, 10.6cqmin, 64px)/1 var(--font-body);
+  font: 600 clamp(26px, 10.6cqmin, 64px)/1 var(--font-clock);
   letter-spacing: -.012em; font-variant-numeric: tabular-nums;
 }
 .hm-gap { flex: 1; min-height: clamp(8px, 2.2cqh, 44px); }
@@ -859,6 +905,15 @@ a.row:focus-visible,
 [data-reveal].in { animation: rise .95s cubic-bezier(.16, .84, .3, 1) both; }
 [data-reveal-wipe] { opacity: 0; }
 [data-reveal-wipe].in { opacity: 1; animation: wipe 1.15s cubic-bezier(.16, .84, .3, 1) both; }
+
+/* The cue rides the pointer over the phone (see initStageCue). It keeps its
+   place in the paragraph — only a transform moves it — so nothing reflows,
+   and it lifts above the render while it travels. */
+.stage-cue {
+  display: flex; align-items: center; gap: 11px;
+  position: relative; z-index: 6; will-change: transform;
+}
+.stage-cue.is-riding { pointer-events: none; }
 
 .pulse-dot {
   width: 9px; height: 9px; background: var(--ink); flex: none;

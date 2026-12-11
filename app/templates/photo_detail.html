@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tile with context %}
-{% block title %}{{ photo.title }} — {{ site.name }}{% endblock %}
+{% block title %}{{ photo.title }} · {{ site.name }}{% endblock %}
 {% block description %}{{ photo.caption or (photo.category.label ~ ' photograph by Parth Sharma') }}{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site.base_url }}{{ photo.full }}">{% endblock %}
 
@@ -30,10 +30,10 @@
 </div>
 
 <div class="lb-foot">
-  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Album</span><p>{{ photo.series_title or '—' }}</p></div>
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Album</span><p>{{ photo.series_title or 'None' }}</p></div>
   <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Subject</span><p>{{ photo.category.label }}</p></div>
   <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Shot on</span><p>{{ site.shot_on }}</p></div>
-  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Year</span><p class="num">{{ photo.year or '—' }}</p></div>
+  <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Year</span><p class="num">{{ photo.year or 'Unknown' }}</p></div>
   {% if photo.exposure %}
   <div><span class="lbl" style="color:var(--u-dim);font-size:10px">Exposure</span><p class="num">{{ photo.exposure }}</p></div>
   {% endif %}

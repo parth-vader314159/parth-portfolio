@@ -220,7 +220,7 @@ def about(request: Request, db: Session = Depends(get_db)):
             "about",
             portrait=gallery.to_photo_out(portrait) if portrait else None,
             stats=gallery.site_stats(db),
-            shoot_kinds=shoot_kinds or ["Automotive", "Wildlife", "Street", "Portrait"],
+            shoot_kinds=shoot_kinds or [c.label for c in Category],
             strip=[
                 gallery.to_photo_out(p)
                 for p in gallery.recent_photos(db, 3)

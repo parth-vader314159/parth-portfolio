@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import album with context %}
-{% block title %}Albums — {{ site.name }}{% endblock %}
+{% block title %}Albums · {{ site.name }}{% endblock %}
 {% block description %}Bodies of work: {{ series_list|map(attribute='title')|join(', ') }}.{% endblock %}
 
 {% block content %}
@@ -20,7 +20,7 @@
   <div class="u-card" style="margin-top:26px;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">
     <div>
       <span style="display:block;font:500 16px var(--font-body);letter-spacing:-.016em">Shot on a phone, all of it</span>
-      <span style="display:block;margin-top:5px;font:400 13.5px/1.55 var(--font-body);color:var(--u-dim);max-width:46ch">No camera, no kit to choose from. Borrowed bodies when someone would lend me one — everything else is this.</span>
+      <span style="display:block;margin-top:5px;font:400 13.5px/1.55 var(--font-body);color:var(--u-dim);max-width:46ch">No camera, no kit to choose from. Borrowed bodies when someone would lend me one. Everything else is this.</span>
     </div>
     <a class="u-chip push" href="{{ url_for('about') }}">Read the story</a>
   </div>

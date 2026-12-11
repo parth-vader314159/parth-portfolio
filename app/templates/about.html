@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tile with context %}
-{% block title %}About — {{ site.name }}{% endblock %}
+{% block title %}About · {{ site.name }}{% endblock %}
 {% block description %}Patiala-based photographer. Automotive, wildlife, street and portrait commissions across Punjab, Haryana and Delhi NCR.{% endblock %}
 
 {% block content %}
@@ -40,7 +40,7 @@
 
   <div class="u-card" style="margin-top:14px;padding:6px 22px 10px">
     <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
-      <span class="lbl" style="color:var(--u-dim);font-size:10px">Subjects</span>
+      <span class="lbl" style="color:var(--u-dim);font-size:10px">Genres</span>
       <span class="u-val">{{ shoot_kinds|join(' · ') }}</span>
     </div>
     <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">

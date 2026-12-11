@@ -78,14 +78,21 @@
       </svg>
     </span>
 
-    {# the date and the weather, above the clock as the device puts them #}
+    {# The date and the weather, above the clock as the device puts them.
+       The temperature is the visitor's own, like the clock and the battery:
+       site.js asks wttr.in, which reads the city off the request rather
+       than asking the browser for a position, so nobody gets a permission
+       prompt for a decorative thermometer. What is drawn here is what shows
+       if that does not answer. #}
     <div class="lk-meta">
       <span id="d-lock-date">Thu, Dec 10</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"></path>
-        <path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"></path>
-      </svg>
-      <span class="num">20°</span>
+      <span class="lk-wx" id="d-wx" title="Partly cloudy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"></path>
+          <path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"></path>
+        </svg>
+      </span>
+      <span id="d-temp">20°</span>
     </div>
 
     {# The visitor's own time. Hours and minutes are separate so the colon can

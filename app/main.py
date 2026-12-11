@@ -68,11 +68,16 @@ async def security_headers(request: Request, call_next):
     # used, but the templates do carry a handful of inline style attributes.
     # blob: is for the 3D model on the home page: GLTFLoader unpacks the GLB's
     # embedded textures into blob URLs and then fetches them back.
+    #
+    # wttr.in is the lock screen's temperature. It is the one origin the page
+    # talks to that is not ours, it is reached only from the home page, and
+    # the screen falls back to the drawn figure if it does not answer — so
+    # this widens connect-src by exactly one host and nothing depends on it.
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
         "img-src 'self' data: blob:; "
-        "connect-src 'self' blob:; "
+        "connect-src 'self' blob: https://wttr.in; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self'; "

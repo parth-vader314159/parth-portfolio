@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tile with context %}
-{% block title %}Pictures — {{ site.name }}{% endblock %}
-{% block description %}Every published picture, {{ year_from }}–{{ current_year }} — filter by automobile, wildlife, street or abstract.{% endblock %}
+{% block title %}Pictures · {{ site.name }}{% endblock %}
+{% block description %}Every published picture, {{ year_from }} to {{ current_year }}. Filter by automobile, wildlife, street or abstract.{% endblock %}
 
 {% block content %}
 {# The Gallery's "Pictures" tab: every frame, filtered by chip. #}
@@ -24,7 +24,7 @@
 <div class="u-body">
   <div class="archive-bar">
     <span class="lbl" id="archive-count" style="color:var(--u-dim);font-size:10.5px">
-      {% if active_category %}Showing {{ page_data.items|length }} — {{ active_category.label }}
+      {% if active_category %}Showing {{ page_data.items|length }} in {{ active_category.label }}
       {% else %}Showing {{ page_data.items|length }} of {{ page_data.total }}{% endif %}
     </span>
     <span class="lbl push" style="color:var(--u-blue);font-size:10.5px">Tap any picture to open it</span>

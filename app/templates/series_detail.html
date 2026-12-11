@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tile with context %}
-{% block title %}{{ series.title }} — {{ site.name }}{% endblock %}
+{% block title %}{{ series.title }} · {{ site.name }}{% endblock %}
 {% block description %}{{ series.summary or (series.category.label ~ ' album, ' ~ series.year|string) }}{% endblock %}
 {% block og_image %}{% if cover %}<meta property="og:image" content="{{ site.base_url }}{{ cover.full }}">{% endif %}{% endblock %}
 
@@ -38,7 +38,7 @@
     {% for photo in photos %}{{ tile(photo, eager=(loop.index <= 4)) }}{% endfor %}
   </div>
   <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:24px 0 0;max-width:62ch">
-    {{ series.summary or 'Nobody in this album was asked to stand anywhere. Shot on the phone in my pocket — no kit to choose from, and the constraint did more for the pictures than any amount of choice would have.' }}
+    {{ series.summary or 'Nobody in this album was asked to stand anywhere. Shot on the phone in my pocket, no kit to choose from, and the constraint did more for the pictures than any amount of choice would have.' }}
   </p>
   {% else %}
   <div class="u-card" style="padding:clamp(22px,3vw,32px)">

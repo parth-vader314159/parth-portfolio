@@ -1007,10 +1007,20 @@
           glassHalf[lAx] = dispL / 2;
 
           /* The file's own screen is lit, and it is not the shape of the one
-             we draw. Any sliver of it left outside ours reads as a pale seam
-             along the bezel — the white bar across the top. Put it out, so
-             the only thing lit on this phone is the interface, and leave it
-             glossy enough to keep catching the room. */
+             we draw: ours is trimmed to 19.5:9, so a sliver of the panel is
+             left showing along the long edges. Putting the light out was not
+             enough. At roughness 0.14 the panel still took a hard specular
+             off the key light, and that highlight ran the length of the
+             sliver as a white line above the status bar — the bar that keeps
+             coming back.
+
+             So the panel stops being glossy altogether and the reflection
+             moves to where it belongs: on top of the interface, in CSS, over
+             the whole display rather than around its edge (see --glare and
+             .scr-glass). The body and the bezel keep their own materials and
+             their own gloss, which is what actually reads as a phone; a
+             display is the one part of it that should not be throwing a
+             highlight out from under the picture it is showing. */
           var gmt = glass.material;
           if (gmt) {
             gmt = glass.material = gmt.clone();
@@ -1019,7 +1029,7 @@
             if ("emissiveIntensity" in gmt) gmt.emissiveIntensity = 0;
             gmt.map = null;
             if ("emissiveMap" in gmt) gmt.emissiveMap = null;
-            if ("roughness" in gmt) gmt.roughness = 0.14;
+            if ("roughness" in gmt) gmt.roughness = 1;
             if ("metalness" in gmt) gmt.metalness = 0;
             gmt.needsUpdate = true;
           }
@@ -1320,6 +1330,142 @@
     }).catch(noBattery);
   }
 
+  /* --------------------------------------------------------- weather ---- */
+  /* The lock screen's temperature, read like its clock and its battery from
+     where the visitor actually is rather than drawn in.
+
+     wttr.in works the city out from the request itself, so there is no
+     permission prompt — asking someone for their coordinates to decorate a
+     phone would be a poor trade. It is the only origin this site talks to
+     that is not its own, it is asked once per session, and if it is slow,
+     down or blocked the figure already in the markup simply stays. Nothing
+     waits on it.
+
+     Codes are World Weather Online's, which is what wttr.in reports. */
+  function initWeather() {
+    var temp = $("#d-temp"), icon = $("#d-wx");
+    if (!temp) return;
+
+    var SNOW = [179, 182, 185, 227, 230, 281, 284, 317, 320, 323, 326, 329,
+                332, 335, 338, 350, 368, 371, 374, 377, 392, 395];
+    var ART = {
+      clear:  '<circle cx="12" cy="12" r="4.6" fill="currentColor" stroke="none"/><path d="M12 1.8v2.4M12 19.8v2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M1.8 12h2.4M19.8 12h2.4M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/>',
+      partly: '<path d="M8.6 7.2a4 4 0 0 1 7.3 2.1"/><path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"/>',
+      cloud:  '<path d="M7 18.5h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 12.6a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"/>',
+      rain:   '<path d="M7 15.2h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 9.3a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"/><path d="M8.4 18.2l-1 2.6M12 18.2l-1 2.6M15.6 18.2l-1 2.6"/>',
+      snow:   '<path d="M7 15.2h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 9.3a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"/><path d="M8.6 19.4h.01M12 20.4h.01M15.4 19.4h.01" stroke-width="2.6"/>',
+      fog:    '<path d="M4.5 9.5h15M3 13h18M5.5 16.5h13M7 20h10"/>',
+      storm:  '<path d="M7 14.2h9.6a3.6 3.6 0 0 0 0-7.2h-.7A4.6 4.6 0 0 0 7 8.3a3 3 0 0 0 0 5.9z" fill="currentColor" stroke="none"/><path d="M13 16.2l-2.6 3.4h2.4l-1 2.8"/>'
+    };
+
+    function kindOf(code) {
+      if (code === 113) return "clear";
+      if (code === 116) return "partly";
+      if (code === 119 || code === 122) return "cloud";
+      if (code === 143 || code === 248 || code === 260) return "fog";
+      if (code === 200 || code === 386 || code === 389) return "storm";
+      return SNOW.indexOf(code) >= 0 ? "snow" : "rain";
+    }
+
+    function paint(degrees, code, place) {
+      temp.textContent = Math.round(degrees) + "\u00b0";
+      var kind = kindOf(code);
+      var svg = icon && icon.querySelector("svg");
+      if (svg && ART[kind]) svg.innerHTML = ART[kind];
+      if (icon && place) icon.setAttribute("title", place);
+    }
+
+    var CACHE = "wx";
+    try {
+      var held = JSON.parse(sessionStorage.getItem(CACHE) || "null");
+      if (held && Date.now() - held.at < 9e5) {   // fifteen minutes
+        paint(held.t, held.c, held.p);
+        return;
+      }
+    } catch (err) { /* private mode, or nonsense in the slot */ }
+
+    var stop = typeof AbortController === "function" ? new AbortController() : null;
+    var bail = setTimeout(function () { if (stop) stop.abort(); }, 6000);
+
+    fetch("https://wttr.in/?format=j1", {
+      signal: stop ? stop.signal : undefined,
+      mode: "cors", credentials: "omit", cache: "no-store"
+    })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (doc) {
+        var now = doc && doc.current_condition && doc.current_condition[0];
+        if (!now) return;
+        var degrees = parseFloat(now.temp_C);
+        var code = parseInt(now.weatherCode, 10);
+        if (isNaN(degrees) || isNaN(code)) return;
+
+        var where = doc.nearest_area && doc.nearest_area[0];
+        var place = where && where.areaName && where.areaName[0]
+          ? where.areaName[0].value : "";
+
+        paint(degrees, code, place);
+        try {
+          sessionStorage.setItem(CACHE,
+            JSON.stringify({ t: degrees, c: code, p: place, at: Date.now() }));
+        } catch (err) { /* nothing to do about a full or absent store */ }
+      })
+      .catch(function () { /* the drawn figure stands */ })
+      .then(function () { clearTimeout(bail); });
+  }
+
+  /* ------------------------------------------------------- stage cue ---- */
+  /* "Drag to turn it" and its dot leave their place in the paragraph and
+     ride with the pointer while it is over the phone, so the instruction is
+     wherever you are about to act rather than off in a corner of the hero.
+
+     It follows on a spring rather than exactly: a label pinned rigidly to
+     the cursor reads as a rendering artefact, while one that lags and
+     catches up reads as something trailing the hand. It stays in the layout
+     and only ever takes a transform, so nothing below it moves.
+
+     Mouse and pen only. A touch screen has no pointer to follow, a finger
+     would sit on top of the label anyway, and the sequence is scrolled
+     there rather than dragged. */
+  function initStageCue() {
+    var cue = $("#stage-cue");
+    var host = $("#dev-scroll");
+    if (!cue || !host || reduceMotion) return;
+    if (!window.matchMedia || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+
+    var tx = 0, ty = 0, wantX = 0, wantY = 0, riding = false, raf = 0;
+
+    function frame() {
+      raf = 0;
+      // Critically damped enough to settle without ringing.
+      tx += (wantX - tx) * 0.14;
+      ty += (wantY - ty) * 0.14;
+      cue.style.transform = "translate3d(" + tx.toFixed(2) + "px," + ty.toFixed(2) + "px,0)";
+      if (Math.abs(wantX - tx) > 0.3 || Math.abs(wantY - ty) > 0.3) tick();
+      else if (!riding) cue.style.transform = "";
+    }
+    function tick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+    on(host, "pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      riding = true;
+      /* The resting place, read back out of the live rect by subtracting
+         the offset currently applied to it. */
+      var box = cue.getBoundingClientRect();
+      var homeX = box.left - tx, homeY = box.top - ty;
+      wantX = e.clientX - homeX - box.width / 2;
+      wantY = e.clientY - homeY - box.height / 2;
+      cue.classList.add("is-riding");
+      tick();
+    });
+
+    on(host, "pointerleave", function () {
+      riding = false;
+      wantX = 0; wantY = 0;
+      cue.classList.remove("is-riding");
+      tick();
+    });
+  }
+
   /* ------------------------------------------------- opening sequence ---- */
   /* float -> zoom -> lock -> unlock -> home -> open, scrubbed by scroll.
 
@@ -1518,6 +1664,13 @@
         var face = q.facing < 0 ? 0 : q.facing;
         sheet.style.setProperty("--sheen", (0.1 + 0.6 * (1 - face * face)).toFixed(3));
         sheet.style.setProperty("--dim", (0.4 * (1 - face)).toFixed(3));
+        /* The reflection the glass itself used to throw, now drawn over the
+           interface. It never reaches zero: a screen square-on still holds a
+           soft bloom off the room, and dropping it to nothing at the end of
+           the dolly is the exact moment the phone would flatten into a
+           screenshot. It does swell as the phone turns, which is what glass
+           does. */
+        sheet.style.setProperty("--glare", (0.34 + 0.46 * (1 - face * face)).toFixed(3));
       }
 
       /* The phone stays. It is the thing being used, so it only goes when the
@@ -1590,6 +1743,8 @@
   document.addEventListener("DOMContentLoaded", function () {
     initDevice();
     initOpening();
+    initStageCue();
+    initWeather();
     initProgress();
     var reveal = initReveal();
     initMenu();

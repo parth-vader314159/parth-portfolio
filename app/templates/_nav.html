@@ -9,9 +9,18 @@
 <div class="u-status" aria-hidden="true">
   <span class="num d-time">23:38</span>
   <span style="width:4px;height:4px;border-radius:999px;background:var(--u-ink);opacity:.75;display:block"></span>
-  <span style="margin-left:auto;display:flex;align-items:center;gap:6px">
-    <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:var(--u-ink)"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z"></path></svg>
-    <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:var(--u-ink);stroke-width:1.8;stroke-linecap:round"><path d="M4 9v6h3l4.5 3.5V5.5L7 9z" fill="var(--u-ink)" stroke="none"></path><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5"></path></svg>
+  <span style="margin-left:auto;display:flex;align-items:center;gap:7px">
+    {# The band, boxed, with its traffic arrows beneath — the same chip the
+       phone's own status bar carries, so the two read as one device. #}
+    <span class="u-net">
+      <b class="num">5G</b>
+      <svg viewBox="0 0 26 13" fill="currentColor" aria-hidden="true">
+        <path d="M6 1v8.2M6 10.6 2.6 6.9h6.8z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"></path>
+        <path d="M6 10.6 2.6 6.9h6.8z"></path>
+        <path d="M18 12V3.8M18 .2l3.4 3.7h-6.8z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"></path>
+        <path d="M18 .2l3.4 3.7h-6.8z"></path>
+      </svg>
+    </span>
     <span class="u-sig"><span style="height:4px"></span><span style="height:6px"></span><span style="height:9px"></span><span style="height:12px"></span></span>
     <span class="u-batt d-batt">
       <svg class="d-batt-bolt" viewBox="0 0 24 24" style="width:10px;height:10px;fill:var(--u-ink)" hidden><path d="M13.5 2L4 14h6l-.5 8L20 10h-6z"></path></svg>

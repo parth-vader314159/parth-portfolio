@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Contact — {{ site.name }}{% endblock %}
-{% block description %}Commission a shoot — automotive, wildlife, portrait or something else. Replies within two days.{% endblock %}
+{% block title %}Contact · {{ site.name }}{% endblock %}
+{% block description %}Commission a shoot. Automotive, wildlife, portrait or something else. Replies within two days.{% endblock %}
 
 {% block content %}
 {# The Gallery's "Menu" tab: the enquiry card beside the contact details.
@@ -47,7 +47,7 @@
         <div>
           <label class="u-sr" for="brief">The brief</label>
           <textarea class="u-in" id="brief" name="brief" rows="4" required minlength="10" maxlength="5000"
-                    placeholder="What, where, when — and what it's for."
+                    placeholder="What, where, when, and what it's for."
                     style="resize:vertical;line-height:1.6"
                     {% if errors.brief %}aria-invalid="true" aria-describedby="brief-err"{% endif %}>{{ values.brief or '' }}</textarea>
           <span class="field-error" id="brief-err" {% if not errors.brief %}hidden{% endif %}>{{ errors.brief or '' }}</span>
@@ -74,7 +74,7 @@
       </div>
 
       <button type="submit" class="u-fill" id="submit-btn" style="margin-top:20px">Send the brief</button>
-      <span style="display:block;margin-top:12px;font:400 13px var(--font-body);color:var(--u-dim)">Or just email me — I read everything.</span>
+      <span style="display:block;margin-top:12px;font:400 13px var(--font-body);color:var(--u-dim)">Or just email me. I read everything.</span>
     </form>
 
     <div style="display:flex;flex-direction:column;gap:14px">

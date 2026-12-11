@@ -30,13 +30,19 @@ def _utcnow() -> datetime:
 
 
 class Category(str, enum.Enum):
-    """The four bodies of work in the design, plus commissioned portraits."""
+    """The bodies of work: the four in the design, portraits, and concerts.
+
+    Stored as text rather than a database enum (`native_enum=False`), so a
+    genre can be added here without a migration and without an ALTER TYPE on
+    a live Postgres.
+    """
 
     automobile = "automobile"
     wildlife = "wildlife"
     street = "street"
     abstract = "abstract"
     portrait = "portrait"
+    concert = "concert"
 
     @property
     def label(self) -> str:
@@ -54,6 +60,7 @@ _CATEGORY_LABELS = {
     Category.street: "Street",
     Category.abstract: "Abstract",
     Category.portrait: "Portrait",
+    Category.concert: "Concert",
 }
 
 _CATEGORY_SHORT = {
@@ -62,6 +69,7 @@ _CATEGORY_SHORT = {
     Category.street: "Street",
     Category.abstract: "Abs",
     Category.portrait: "Portrait",
+    Category.concert: "Concert",
 }
 
 
