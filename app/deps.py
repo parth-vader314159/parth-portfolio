@@ -1,6 +1,7 @@
 """Shared FastAPI dependencies: templates, the current admin, rate limiting."""
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, Request, status
@@ -16,6 +17,10 @@ from app.security import COOKIE_NAME, decode_access_token
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
+# path -> content hash, filled on first use and kept for the process.
+_STAMPS: dict[str, str] = {}
+
+
 def asset(path: str) -> str:
     """A static URL stamped with the file's own modification time.
 
@@ -26,12 +31,24 @@ def asset(path: str) -> str:
     only when the file does, so the cache still does its job the rest of the
     time. The path is the mount's own, which keeps it usable from inside a
     Jinja macro, where there is no request to ask.
+
+    The stamp is a hash of the bytes, not the mtime. A build checkout does not
+    preserve modification times: on Vercel every file comes out stamped
+    1540000000, the same sentinel for all of them, for ever. That is harmless
+    while nothing is cached and fatal once something is — the URL would never
+    change again, and a visitor holding an immutable copy would keep yesterday's
+    stylesheet for the full year it was promised. Hashing the content means the
+    URL changes exactly when the file does, on any host, with no clock involved.
+    Read once per file per process and kept.
     """
     url = f"/static/{path}"
-    try:
-        stamp = int((BASE_DIR / "static" / path).stat().st_mtime)
-    except OSError:
-        return url
+    stamp = _STAMPS.get(path)
+    if stamp is None:
+        try:
+            raw = (BASE_DIR / "static" / path).read_bytes()
+        except OSError:
+            return url
+        stamp = _STAMPS[path] = hashlib.blake2b(raw, digest_size=6).hexdigest()
     return f"{url}?v={stamp}"
 
 
