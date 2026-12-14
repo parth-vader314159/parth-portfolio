@@ -1087,6 +1087,7 @@
 
       on(canvas, "pointerdown", function (e) {
         dragging = true;
+        document.documentElement.classList.add("is-turning");
         coarse = e.pointerType !== "mouse";
         axis = coarse ? null : "x";
         originX = lastX = e.clientX;
@@ -1116,6 +1117,7 @@
       });
       function release() {
         dragging = false;
+        document.documentElement.classList.remove("is-turning");
         if (hint) hint.textContent = "Drag to turn it";
       }
       on(canvas, "pointerup", release);
@@ -1452,8 +1454,10 @@
          the offset currently applied to it. */
       var box = cue.getBoundingClientRect();
       var homeX = box.left - tx, homeY = box.top - ty;
-      wantX = e.clientX - homeX - box.width / 2;
-      wantY = e.clientY - homeY - box.height / 2;
+      /* Trails below-left of the cursor rather than centred under it, so
+         the pointer always lands on the phone and never on the label. */
+      wantX = e.clientX - homeX - box.width - 18;
+      wantY = e.clientY - homeY + 20;
       cue.classList.add("is-riding");
       tick();
     });

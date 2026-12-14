@@ -912,8 +912,15 @@ a.row:focus-visible,
 .stage-cue {
   display: flex; align-items: center; gap: 11px;
   position: relative; z-index: 6; will-change: transform;
+  /* Never hit-testable, riding or parked. It is a caption, not a control,
+     and while it travels it sits exactly where the hand is trying to grab
+     the phone — the one place a decorative label must not take a click. */
+  pointer-events: none;
+  transition: opacity .18s ease-out;
 }
-.stage-cue.is-riding { pointer-events: none; }
+/* Once the phone is actually turning, the instruction has been read and
+   obeyed, so it gets out of the way until the hand lets go. */
+.is-turning .stage-cue { opacity: 0; }
 
 .pulse-dot {
   width: 9px; height: 9px; background: var(--ink); flex: none;

@@ -14,7 +14,7 @@
 <link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.module.js') }}">
 <link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.core.js') }}">
 <link rel="modulepreload" href="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}">
-<link rel="preload" href="{{ url_for('static', path='models/galaxy-s26.glb') }}" as="fetch" type="model/gltf-binary" crossorigin>
+<link rel="preload" href="{{ asset('models/galaxy-s26.glb') }}" as="fetch" type="model/gltf-binary" crossorigin>
 {% endblock %}
 
 {% block content %}
@@ -40,7 +40,7 @@
     <canvas id="stage" class="dev-stage"
             data-three="{{ url_for('static', path='vendor/three/three.module.js') }}"
             data-loader="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}"
-            data-model="{{ url_for('static', path='models/galaxy-s26.glb') }}"
+            data-model="{{ asset('models/galaxy-s26.glb') }}"
             aria-hidden="true"></canvas>
 
     <div class="dev-hero" id="dev-hero">

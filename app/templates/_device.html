@@ -55,7 +55,7 @@
 {% macro app(slug, label, id=none) -%}
 <span class="app"{% if id %} id="{{ id }}"{% endif %}>
   <span class="app-art">
-    <i style="--g:url('{{ asset('img/icons/' ~ slug ~ '.png') }}')"></i>
+    <i style="--g:url('{{ asset('img/icons/' ~ slug ~ '.webp') }}')"></i>
   </span>
   {%- if label %}<span class="app-name">{{ label }}</span>{% endif -%}
 </span>

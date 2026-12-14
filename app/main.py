@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+import pathlib
+
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
@@ -46,7 +48,43 @@ app = FastAPI(
 # 500-byte floor keeps this off the small JSON the gallery polls.
 app.add_middleware(GZipMiddleware, minimum_size=500)
 
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+class CachedStatic(StaticFiles):
+    """Static files that a browser is allowed to keep.
+
+    Starlette sends `max-age=0, must-revalidate` on everything, which means a
+    reload asks the origin about every file it already has. On Vercel every one
+    of those questions wakes the Python function, so a page of ~30 assets pays
+    ~30 round trips — and the answer is almost always "unchanged". That is what
+    made a reload feel like a cold start: it was one.
+
+    Two shelf lives, because the URLs differ. Anything `asset()` builds carries
+    the file's mtime in the query, so a new file is a new URL and the old one
+    can be kept forever. The vendored three.js reaches its own `./three.core.js`
+    by a relative path we cannot stamp, so those keep a day of freshness and a
+    month of `stale-while-revalidate`: instant from cache, refreshed in the
+    background, never more than a day behind.
+    """
+
+    IMMUTABLE = frozenset({"css", "js", "img", "fonts", "models"})
+    # s-maxage is the one Vercel's edge reads: without it the CDN holds
+    # nothing and every visitor, not just every reload, wakes the function.
+    YEAR = "public, max-age=31536000, s-maxage=31536000, immutable"
+    DAY = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=2592000"
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        resp = super().file_response(full_path, stat_result, scope, status_code)
+        # From the path on disk, not the one in the scope: a mount rewrites
+        # that one, and which half you get has changed between Starlette
+        # versions. The first folder under static/ is what decides.
+        try:
+            top = pathlib.PurePath(full_path).relative_to(self.directory).parts[0]
+        except (ValueError, IndexError):
+            top = ""
+        resp.headers["Cache-Control"] = self.YEAR if top in self.IMMUTABLE else self.DAY
+        return resp
+
+
+app.mount("/static", CachedStatic(directory=str(BASE_DIR / "static")), name="static")
 # Only when media is on the local disk. With a bucket configured the photos
 # are served from its own hostname and this mount would never be hit.
 if not settings.media_in_bucket:
