@@ -189,7 +189,16 @@ async def photo_create(
         position=next_position,
     )
     db.add(photo)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        # The bytes are already on Cloudinary but the row did not land. Take the
+        # bytes back out so a failed upload cannot leave files paying for storage
+        # that nothing on the site will ever reference again.
+        db.rollback()
+        images.delete_image(stored.filename)
+        logger.exception("Photo row failed to save; rolled back upload %s", stored.filename)
+        return _redirect("/admin/photos", error="Could not save that photograph. Try again.")
     logger.info("Admin %s added photo %s", admin.email, photo.slug)
     return _redirect("/admin/photos", notice=f"Added “{photo.title}”.")
 
@@ -253,7 +262,13 @@ def photo_delete(
     db.delete(photo)
     db.commit()
     # Only unlink after the row is gone, so a failed commit cannot orphan files.
-    images.delete_image(filename)
+    # The photograph is already gone from the site at this point; if the store
+    # cannot be reached, the files are left behind rather than failing the
+    # request, and logged so they can be swept later.
+    try:
+        images.delete_image(filename)
+    except Exception:
+        logger.exception("Deleted photo %r but could not remove its files %s", title, filename)
     logger.info("Admin %s deleted photo %r", admin.email, title)
     return _redirect("/admin/photos", notice=f"Deleted “{title}”.")
 

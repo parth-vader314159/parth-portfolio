@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 62 tests |
+| Tests | pytest + httpx | 107 tests |
 
 ---
 
@@ -168,22 +168,21 @@ Before going live:
 
 ## Deploying (free)
 
-> **Deploying?** The site publishes to GitHub Pages as static files —
-> see [DEPLOY.md](DEPLOY.md). The server-based deploy described below still
-> works, but every free host that runs a server now requires a card.
+> **This site is live on Vercel**, with the database on Neon and the
+> photographs on Cloudinary — the step-by-step walkthrough is in
+> [DEPLOY.md](DEPLOY.md). None of the three asks for a card. The Render notes
+> below are kept because the app still runs there unchanged; only "the app"
+> row differs (Vercel instead of Render, and Vercel does not sleep).
 
-
-Three free accounts, none of which expire or ask for a card, and nothing of
-value stored on
-Render. That split is forced: Render gives a web service away but takes the
-durable parts back — a free web service has no persistent disk and rebuilds
-its filesystem on every deploy, and a free Render Postgres is **deleted 30
-days** after it is created.
+Three free accounts, none of which expire or ask for a card. The database and
+the photographs live off the app on purpose: a free serverless host has no
+persistent disk and rebuilds its filesystem on every deploy, so anything
+written beside the code is gone on the next ship.
 
 | What | Where | Free allowance |
 | --- | --- | --- |
-| The app | [Render](https://render.com) | sleeps after 15 min idle, ~1 min to wake |
-| The database | [Neon](https://neon.com) Postgres | 1 GB, no expiry |
+| The app | [Vercel](https://vercel.com) (Hobby) | serverless, no sleep; pinned to the `sin1` region next to Neon |
+| The database | [Neon](https://neon.com) Postgres | 1 GB, no expiry (`ap-southeast-1`, Singapore) |
 | The photographs | [Cloudinary](https://cloudinary.com) | 25 credits/month — 1 credit = 1 GB stored or 1 GB served |
 
 None of the three asks for a card, which is the whole reason the photographs
@@ -219,31 +218,45 @@ The app has already resized and re-encoded every image with Pillow before it
 uploads, and it never asks Cloudinary for a transformation, so the credits go
 on storage and bandwidth rather than on work already done.
 
-### 3. The app — Render
+### 3. The app — Vercel
 
-1. Render dashboard → **New → Blueprint** → pick this repo → **Apply**.
-2. It will stop and ask for the variables marked `sync: false`. Fill in
-   `DATABASE_URL` from step 1 and the three `CLOUDINARY_*` values from step 2.
-   Leave the `S3_*` ones empty.
-3. The first build runs `alembic upgrade head`, creating the schema, then
-   `python -m app.bootstrap`, which does nothing yet.
-4. To create your admin login: service → **Environment** → set `ADMIN_EMAIL`
-   and `ADMIN_PASSWORD` (10+ characters) → **Save**, which redeploys. The
-   build log prints `bootstrap: created admin …`.
-5. **Delete `ADMIN_PASSWORD`** from the environment. `app.bootstrap` is
-   idempotent, so later deploys leave the account alone.
-6. Sign in at `https://<your-service>.onrender.com/admin` and upload your
-   photographs.
+1. [vercel.com](https://vercel.com) → sign in with GitHub → **Add New →
+   Project** → import this repo. `vercel.json` already pins the function to
+   `sin1` (next to Neon) and gives it 1 GB and a 60 s ceiling.
+2. Under **Environment Variables**, paste `DATABASE_URL` from step 1, the
+   three `CLOUDINARY_*` values from step 2, and set `ENVIRONMENT=production`,
+   `DEBUG=false`, `COOKIE_SECURE=true`, `BASE_URL=https://<your-app>.vercel.app`
+   and a real `SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(48))"`).
+   These are the same values as `vercel-env.txt`, which is gitignored.
+3. **Deploy.**
+4. **Schema and admin are not created by the Vercel build** — there is no
+   build step that touches the database. Run both once from your machine,
+   whose `.env` points `DATABASE_URL` at the same Neon database:
+
+   ```bash
+   alembic upgrade head          # creates/updates the tables on Neon
+   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a long passphrase' python -m app.bootstrap
+   ```
+
+   Re-run `alembic upgrade head` the same way whenever a migration is added
+   (this is how `login_attempts` was applied).
+5. Sign in at `https://<your-app>.vercel.app/admin` and upload your
+   photographs. Clear `ADMIN_PASSWORD` from your shell history afterwards.
 
 ### What the free tier actually costs you
 
-The service sleeps after 15 minutes without traffic, and the first request
-afterwards waits roughly a minute for it to wake. Photographs are served
-from Cloudinary's CDN rather than through the app, so once a page is open its
+Vercel's Hobby functions do not sleep, so there is no wake-up delay; a cold
+start is a second or two at most, and the edge cache (see below) answers most
+visits without waking the function at all. Photographs are served from
+Cloudinary's CDN rather than through the app, so once a page is open its
 images load at full speed regardless.
 
-Neon's compute also suspends after 5 minutes idle, but it resumes in
+Neon's compute suspends after 5 minutes idle, but it resumes in
 milliseconds — you will not notice it.
+
+Public pages are sent with `s-maxage=60, stale-while-revalidate`, so Vercel's
+edge serves a cached copy and refreshes it in the background. The one cost is
+that an edit in `/admin` can take about a minute, and one refresh, to appear.
 
 ### After attaching a custom domain
 
@@ -287,9 +300,10 @@ live site. Upload real photographs through `/admin` instead.
   `mailto:` reply. Wiring SMTP or a transactional provider needs credentials
   you'd have to supply.
 - **The seeded plates are placeholders,** not photographs.
-- **Rate limiting is per-process and in-memory** (sign-in attempts) or
-  database-backed per IP (enquiries). Behind multiple workers the sign-in
-  throttle is per worker; move it to Redis if that matters.
+- **Rate limiting is database-backed per IP** for both sign-in attempts
+  (8 per 15 minutes) and enquiries (5 per hour), so the window holds across
+  serverless instances and restarts. Argon2 hashing is the real brute-force
+  cost; the throttle is defence in depth.
 - **The archive's no-JS "Load more"** re-renders from the top rather than
   appending, capped at 60 per request. With JS it appends properly.
 - **Counts differ from the mockup** (33 frames, not 425) because they are

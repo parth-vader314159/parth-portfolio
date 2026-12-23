@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Form, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.deps import base_context, get_current_admin, templates
-from app.models import AdminUser
+from app.models import AdminUser, LoginAttempt
 from app.security import (
     COOKIE_NAME,
     create_access_token,
@@ -34,9 +34,10 @@ router = APIRouter(tags=["auth"])
 # which addresses are registered.
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
 
-# Failed sign-ins per address before the form starts refusing.
+# Failed sign-ins per address before the form starts refusing, and the window
+# they are counted over.
 _MAX_ATTEMPTS = 8
-_attempts: dict[str, list[datetime]] = {}
+_WINDOW = timedelta(minutes=15)
 
 
 def _safe_next(raw: str | None) -> str:
@@ -46,19 +47,38 @@ def _safe_next(raw: str | None) -> str:
     return raw
 
 
-def _throttled(ip: str | None) -> bool:
+def _throttled(db: Session, ip: str | None) -> bool:
     if not ip:
         return False
-    now = datetime.now(timezone.utc)
-    window = [t for t in _attempts.get(ip, []) if (now - t).total_seconds() < 900]
-    _attempts[ip] = window
-    return len(window) >= _MAX_ATTEMPTS
+    since = datetime.now(timezone.utc) - _WINDOW
+    recent = db.scalar(
+        select(func.count())
+        .select_from(LoginAttempt)
+        .where(LoginAttempt.source_ip == ip, LoginAttempt.created_at >= since)
+    ) or 0
+    return recent >= _MAX_ATTEMPTS
 
 
-def _record_failure(ip: str | None) -> None:
+def _record_failure(db: Session, ip: str | None) -> None:
     if not ip:
         return
-    _attempts.setdefault(ip, []).append(datetime.now(timezone.utc))
+    # Drop this address's rows that have aged out before adding the new one, so
+    # the table cannot grow without bound from one noisy source.
+    cutoff = datetime.now(timezone.utc) - _WINDOW
+    db.query(LoginAttempt).filter(
+        LoginAttempt.source_ip == ip, LoginAttempt.created_at < cutoff
+    ).delete(synchronize_session=False)
+    db.add(LoginAttempt(source_ip=ip))
+    db.commit()
+
+
+def _clear_failures(db: Session, ip: str | None) -> None:
+    if not ip:
+        return
+    db.query(LoginAttempt).filter(LoginAttempt.source_ip == ip).delete(
+        synchronize_session=False
+    )
+    db.commit()
 
 
 @router.get("/admin/login", response_class=HTMLResponse, name="admin_login")
@@ -91,7 +111,7 @@ def login_submit(
             status_code=status_code,
         )
 
-    if _throttled(ip):
+    if _throttled(db, ip):
         return fail("Too many attempts. Wait fifteen minutes and try again.", 429)
 
     user = db.scalar(select(AdminUser).where(func.lower(AdminUser.email) == email.strip().lower()))
@@ -101,7 +121,7 @@ def login_submit(
     ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
 
     if not user or not ok or not user.is_active:
-        _record_failure(ip)
+        _record_failure(db, ip)
         logger.warning("Failed admin sign-in for %r from %s", email, ip)
         return fail("That email and password don't match.")
 
@@ -110,7 +130,7 @@ def login_submit(
 
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
-    _attempts.pop(ip, None)
+    _clear_failures(db, ip)
 
     response = RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(

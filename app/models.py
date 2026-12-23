@@ -224,3 +224,26 @@ class AdminUser(Base):
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<AdminUser {self.email!r}>"
+
+
+class LoginAttempt(Base):
+    """One failed admin sign-in, kept so the throttle survives a cold start.
+
+    The limiter used to live in a module-level dict. On a serverless host that
+    dict is per-instance and is wiped whenever the function is recycled, so the
+    count an attacker had run up could reset under them at any moment — the
+    protection was real only on a long-lived process. Writing each failure to
+    the database makes the window shared across every instance and every
+    restart. Rows are pruned as they age out of the window.
+    """
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_ip: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, index=True
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<LoginAttempt {self.source_ip} {self.created_at:%H:%M:%S}>"

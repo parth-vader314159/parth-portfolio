@@ -2,7 +2,7 @@
 {% from "_macros.html" import tile with context %}
 {% block title %}{{ series.title }} · {{ site.name }}{% endblock %}
 {% block description %}{{ series.summary or (series.category.label ~ ' album, ' ~ series.year|string) }}{% endblock %}
-{% block og_image %}{% if cover %}<meta property="og:image" content="{{ site.base_url }}{{ cover.full }}">{% endif %}{% endblock %}
+{% block og_image %}{% if cover %}<meta property="og:image" content="{{ cover.full | absolute_url }}">{% endif %}{% endblock %}
 
 {% block content %}
 {# The Gallery's open-album screen. #}
@@ -23,7 +23,7 @@
 <div class="u-chiprow">
   {% for s in siblings %}
   <a class="u-chip" href="{{ url_for('series_detail', slug=s.slug) }}"
-     {% if s.slug == series.slug %}aria-current="true"{% endif %}>{{ s.category_note or s.category.label }}</a>
+     {% if s.slug == series.slug %}aria-current="true"{% endif %}>{{ s.title }}</a>
   {% endfor %}
 </div>
 {% endif %}

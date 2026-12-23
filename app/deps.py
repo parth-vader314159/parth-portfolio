@@ -54,6 +54,25 @@ def asset(path: str) -> str:
 
 templates.env.globals["asset"] = asset
 
+
+def absolute_url(path: str) -> str:
+    """Make a media path absolute for an og:image, without doubling a host.
+
+    Social scrapers (WhatsApp, Slack, iMessage, Twitter) will not fetch a
+    relative og:image, so the path has to carry a host. When photographs sit
+    on the local disk, `.full` is "/media/…" and needs the site's own host in
+    front. On Cloudinary `.full` is already "https://res.cloudinary.com/…", so
+    prepending the site host builds "https://site…https://res…" — a broken URL
+    and a blank link preview, which is exactly what sharing a page showed.
+    Prepend the host only when the path does not already carry one.
+    """
+    if not path or path.startswith(("http://", "https://", "//")):
+        return path
+    return f"{settings.base_url.rstrip('/')}{path}"
+
+
+templates.env.filters["absolute_url"] = absolute_url
+
 _NUMBER_WORDS = {
     0: "No", 1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five",
     6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten",

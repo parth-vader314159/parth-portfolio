@@ -1,116 +1,85 @@
 # Putting the site online — step by step
 
-Assumes you have never deployed anything. Nothing here costs money, and
-nothing asks for a card. You need **no new accounts at all** — just the
-GitHub one you already have.
+The site is already live at **https://parth-portfolio-xi-six.vercel.app**.
+This is how it is put online and how you add photographs to it. Nothing here
+costs money or asks for a card.
 
-## Why it works this way
+## How it is hosted
 
-Every free host that *runs a server* in 2026 wants a card on file. Render,
-Cloudflare R2, Backblaze B2 and Hugging Face all asked for one. What is still
-given away free is **serving files**.
+Three free services, each doing the one thing it gives away:
 
-So the site is rendered into files on your machine and published as files.
-Visitors see exactly the same thing. You get two bonuses: it never sleeps —
-no slow first visit — and it is served from a global CDN.
+| Piece | Service | What it holds |
+| --- | --- | --- |
+| The app (pages + admin) | **Vercel** (Hobby) | the FastAPI server, run on demand |
+| The database | **Neon** Postgres | albums, photos, enquiries, admin login |
+| The photographs | **Cloudinary** | the image files and their CDN |
 
-What changes for you: adding photographs becomes *run the site locally,
-upload as usual, publish*. That is one extra command.
-
----
-
-## One-time setup
-
-### 1. Make the repository that holds the published site
-
-GitHub serves a repository named exactly `<your-username>.github.io` at
-`https://<your-username>.github.io`. That is the whole trick.
-
-1. Go to **https://github.com/new**
-2. **Repository name**: `parth-vader314159.github.io`
-   — spelled exactly like that, matching your username.
-3. Choose **Public**. (Pages needs public on a free account.)
-4. Do **not** tick "Add a README".
-5. Click **Create repository**.
-
-That is it. Nothing to configure, no settings to change.
-
-### 2. Publish
-
-Back here, run:
-
-```bash
-make publish
-```
-
-It renders every page, copies your photographs in, and pushes the result.
-The first run prints `(no published repository yet — creating the first
-commit)`, which is expected.
-
-### 3. Look at it
-
-Give it a minute or two the first time, then open:
-
-**https://parth-vader314159.github.io**
-
----
+The app is a real server, so — unlike the old GitHub Pages idea — the admin
+area is online too. You add photographs through it from any browser; there is
+no "publish" step and nothing to run on your own machine for day-to-day use.
 
 ## Adding photographs, from now on
 
-Three steps, and only the last one is new:
+1. Go to **https://parth-portfolio-xi-six.vercel.app/admin** and sign in.
+2. Upload, arrange, publish/feature, or delete — exactly as before.
+3. The change is live within about a minute. (Public pages are cached at
+   Vercel's edge for a minute for speed, so a just-made edit can take one
+   refresh to show.)
+
+Uploads go straight to Cloudinary and the row is written to Neon, so the
+change is permanent the moment the upload succeeds.
+
+## The admin login
+
+The admin is protected by an Argon2-hashed password and a signed, httpOnly
+session cookie. After eight wrong passwords from one address the form refuses
+for fifteen minutes (that count is kept in Neon, so it holds even though Vercel
+runs the app as short-lived serverless instances).
+
+If you ever forget the password, there is no email reset — set a new one by
+running the bootstrap against the live database from your machine, whose
+`.env` already points at Neon:
 
 ```bash
-make dev
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a long new passphrase' python -m app.bootstrap
 ```
 
-Open `http://localhost:8000/admin`, sign in, upload and arrange exactly as
-you do now. Stop the server when you are done, then:
+Bootstrap only creates the account when none exists; to change an existing
+password, update the `admin_users` row (or delete it first, then run the
+command above).
 
-```bash
-make publish
-```
+## Changing the code
 
-The live site matches within a minute. Deletions travel too — remove a
-photograph locally and it disappears from the published site.
+Push to `main` on GitHub and Vercel redeploys automatically. Two things the
+Vercel build does **not** do, because it never touches the database:
 
----
+- **Database migrations.** After adding an Alembic migration, apply it to
+  Neon yourself: `alembic upgrade head` (your `.env` points at Neon). This is
+  how the `login_attempts` table was added.
+- **Creating the first admin.** Done once with `python -m app.bootstrap`, as
+  above.
 
-## What you do not need
+Environment variables live in the Vercel project settings (and, for local
+runs, in `.env`). The template with every variable explained is
+`.env.example`; the production values are in `vercel-env.txt`. **Both `.env`
+and `vercel-env.txt` are gitignored and must never be committed** — they hold
+the database URL, the Cloudinary secret and the session key.
 
-- **No Render account.** It wanted a card.
-- **No Neon database.** The database runs on your machine only.
-- **No Cloudinary.** Your photographs ship with the site. They currently
-  weigh 6.5 MB and GitHub allows about 1 GB, so there is room for roughly a
-  hundred times what you have now. If you ever pass that, set the
-  `CLOUDINARY_*` variables and the build will serve them from there instead,
-  with no other change.
+## A warning about local runs
 
----
-
-## Things worth knowing
-
-**The enquiry form opens the visitor's email app.** With no server there is
-nothing to receive a submission, so pressing Send fills in a message to you,
-already addressed, with their name, email, shoot type and brief in the body.
-They press send in their own mail app and it arrives as an ordinary email.
-Your email, phone and Instagram are still shown on the page as before.
-
-**Your admin area is not published.** It only ever runs on your machine,
-which means nobody can reach it and there is no password to leak.
-
-**Preview before you publish.** `make static` renders to `./dist` without
-pushing anything, so you can look first.
-
----
+Your local `.env` points `DATABASE_URL` at the **live** Neon database and sets
+the live Cloudinary account. So `make dev` on your machine shows, and edits,
+the real site's data — deleting a photo locally deletes it from the live site.
+To experiment safely, point `DATABASE_URL` at a local SQLite file
+(`sqlite:///./portfolio.db`) and clear the `CLOUDINARY_*` variables first.
 
 ## If something goes wrong
 
-**`make publish` says permission denied** — GitHub is not letting you push.
-Check the repository name matches your username exactly.
+**A photograph does not appear** — check it is published, not a draft, in the
+admin, and give the edge cache a minute.
 
-**The site shows a 404 for a minute or two** — normal on the first publish
-while GitHub builds it. If it lasts more than five minutes, open the
-repository's **Settings → Pages** and check it says the site is live.
+**`/admin` says too many attempts** — wait fifteen minutes, or clear the
+`login_attempts` rows for your IP in Neon.
 
-**A photograph does not appear** — make sure it is published, not a draft, in
-the admin area, then run `make publish` again.
+**A deploy fails on Vercel** — open the deployment's build log in the Vercel
+dashboard; a missing environment variable is the usual cause.
