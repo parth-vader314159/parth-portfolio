@@ -237,10 +237,40 @@
       if (el) el.textContent = value || fallback || "";
     }
 
+    /* Open on the picture the tile already has and sharpen it when the full
+       one lands: that file runs to several megabytes, and waiting for it left
+       the viewer black. The frame is sized from the photograph's own
+       proportions, so nothing moves when the two change over. */
+    function show(el) {
+      var full = el.getAttribute("data-full");
+      var thumb = el.querySelector("img");
+      var ready = thumb && thumb.complete && thumb.naturalWidth;
+      fit();
+      img.src = ready ? thumb.currentSrc || thumb.src : full;
+      if (!ready) return;
+      var big = new Image();
+      big.onload = function () { if (plates[index] === el) img.src = full; };
+      big.src = full;
+    }
+
+    function fit() {
+      var el = plates[index], frame = img.parentElement;
+      var thumb = el && el.querySelector("img");
+      var w = thumb ? parseInt(thumb.getAttribute("width"), 10) : 0;
+      var h = thumb ? parseInt(thumb.getAttribute("height"), 10) : 0;
+      if (!w || !h || !frame.clientWidth || !frame.clientHeight) {
+        img.style.width = img.style.height = "";
+        return;
+      }
+      var k = Math.min(1, 2400 / w, frame.clientWidth / w, frame.clientHeight / h);
+      img.style.width = Math.round(w * k) + "px";
+      img.style.height = Math.round(h * k) + "px";
+    }
+    on(window, "resize", function () { if (dialog.open) fit(); });
+
     function render() {
       var el = plates[index];
       if (!el) return;
-      img.src = el.getAttribute("data-full");
       img.alt = el.getAttribute("data-caption") || el.getAttribute("data-title") || "";
       // v5 counts plainly — "3 / 12", not the Modernist "03 / 12".
       text(pos, (index + 1) + " / " + plates.length);
@@ -257,6 +287,8 @@
       buildStrip();
       markStrip();
       if (strip) strip.hidden = plates.length < 2;
+      // Last, once the strip and the facts have taken their room.
+      show(el);
       // Keep the address bar honest so a copied URL lands on the photo page.
       try {
         history.replaceState({ lightbox: true }, "", el.getAttribute("href"));
