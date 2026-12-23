@@ -758,6 +758,60 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   .dev-hero div > div { max-width: none; }
 }
 
+/* ═══════════════════════════════════════════════ the flight ═════════════
+ * The album covers hung in a room and the scroll walking through it. Off
+ * until site.js turns it on. It tucks up under the opening sequence by one
+ * screen, so as the Gallery fades off the phone this is already in place
+ * behind it and there is no empty stretch between the two.
+ */
+.fly { display: none; }
+.fly.is-on {
+  display: block; position: relative; z-index: 1;
+  margin-top: -100vh; margin-top: -100svh;
+  height: calc(100vh + var(--n) * 30vh);
+}
+.fly-stage {
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+  perspective: 900px; perspective-origin: 50% 48%;
+  background: radial-gradient(90% 70% at 50% 46%, #17171b 0%, var(--u-bg) 72%);
+  /* Nothing here is for touching but the covers and the skip link. */
+  pointer-events: none;
+}
+.fly-room {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d; will-change: transform;
+}
+/* pointer-events comes back on for each cover near enough to read: site.js. */
+.fly-card {
+  position: absolute; left: 50%; top: 50%; display: block;
+  /* The picture rounds its own corners. With overflow: hidden here instead,
+     Chrome loses every click on a cover seen in perspective. */
+  width: min(54vw, 360px, 52vh);
+  border-radius: clamp(14px, 1.8vw, 21px);
+  opacity: 0; visibility: hidden;
+}
+.fly-card--wide { width: min(74vw, 600px, 88vh); }
+.fly-card img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  border-radius: inherit; transition: filter .3s ease-out;
+}
+.fly-card:hover img { filter: brightness(1.12); }
+.fly-hud {
+  position: absolute; z-index: 2; pointer-events: none;
+  inset: auto clamp(18px, 4vw, 44px) calc(var(--u-tabbar) + 22px);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, .75);
+}
+.fly-kind { display: block; font: 500 13px var(--font-body); color: var(--u-blue); }
+.fly-name {
+  display: block; margin: 5px 0 7px; max-width: 14ch;
+  font: 400 clamp(27px, 4.2vw, 54px)/1.04 var(--font-display); letter-spacing: -.022em;
+}
+.fly-count { display: block; font-size: 13px; color: var(--u-dim); }
+.fly-count b { font-weight: inherit; color: var(--u-ink); }
+.fly-skip { pointer-events: auto; text-shadow: none; flex: none; }
+#albums { scroll-margin-top: 20px; }
+
 /* ═══════════════════════════════════════════ bottom tab bar ═════════════
  * The canvas pins this to the foot of the app frame. The site has no frame,
  * so it is fixed to the viewport and the body reserves --u-tabbar for it.
@@ -980,7 +1034,7 @@ a.row:focus-visible,
 /* No bespoke cursor on touch, where there is no pointer to replace. */
 @media (pointer: coarse) { .cursor { display: none; } }
 
-.prog { position: fixed; left: 0; top: 0; height: 2px; background: var(--color-accent-2-700); z-index: 130; width: 0; }
+.prog { position: fixed; left: 0; top: 0; height: 2px; background: var(--color-accent-2-700); z-index: 130; width: 100%; transform: scaleX(0); transform-origin: 0 50%; }
 
 .stage { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 .stage:active { cursor: grabbing; }

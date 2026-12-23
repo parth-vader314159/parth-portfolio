@@ -30,7 +30,7 @@
       ticking = false;
       var doc = document.documentElement;
       var max = doc.scrollHeight - doc.clientHeight;
-      bar.style.width = (max > 0 ? (doc.scrollTop / max) * 100 : 0) + "%";
+      bar.style.transform = "scaleX(" + (max > 0 ? doc.scrollTop / max : 0).toFixed(4) + ")";
       // The hero copy drifts a little slower than the page.
       if (hero && !reduceMotion) {
         hero.style.transform = "translateY(" + Math.min(doc.scrollTop * 0.24, 160) + "px)";
@@ -94,13 +94,17 @@
        elements without ever intersecting them, which would strand them at
        opacity 0. Sweep anything at or above the fold on every scroll. */
     var sweeping = false;
+    var waiting = targets.slice();
     function sweep() {
       sweeping = false;
+      if (!waiting.length) return;
       var fold = window.innerHeight * 0.95;
-      $$("[data-reveal]:not(.in),[data-reveal-wipe]:not(.in),[data-count]:not(.in)")
-        .forEach(function (el) {
-          if (el.getBoundingClientRect().top < fold) reveal(el);
-        });
+      // Measure them all, then change them, so no reading waits on a write.
+      var due = waiting.filter(function (el) {
+        return !el.classList.contains("in") && el.getBoundingClientRect().top < fold;
+      });
+      due.forEach(reveal);
+      waiting = waiting.filter(function (el) { return !el.classList.contains("in"); });
     }
     on(window, "scroll", function () {
       if (sweeping) return;
@@ -114,7 +118,7 @@
     return {
       observe: function (root) {
         $$("[data-reveal],[data-reveal-wipe]", root).forEach(function (el) {
-          if (!el.classList.contains("in")) io.observe(el);
+          if (!el.classList.contains("in")) { io.observe(el); waiting.push(el); }
         });
         sweep();
       }
@@ -423,6 +427,7 @@
        first page is server-rendered and every page after this is not. */
     function tileMarkup(photo) {
       var caption = photo.caption || photo.title;
+      var wide = photo.height ? Math.max(1, photo.width / photo.height) : 1;
       return (
         '<a class="u-thumb" href="/photo/' + esc(photo.slug) + '"' +
         ' data-lightbox data-slug="' + esc(photo.slug) + '"' +
@@ -436,7 +441,7 @@
         ' style="background:' + esc(photo.placeholder_color) + '"' +
         ' aria-label="Open ' + esc(photo.title) + '">' +
         '<img src="' + esc(photo.src) + '" srcset="' + esc(photo.srcset) + '"' +
-        ' sizes="(max-width:560px) 50vw, 20vw"' +
+        ' sizes="(max-width:560px) ' + Math.round(33 * wide) + "vw, " + Math.round(190 * wide) + 'px"' +
         ' width="' + photo.width + '" height="' + photo.height + '"' +
         ' alt="' + esc(caption) + '" loading="lazy" decoding="async"></a>'
       );
@@ -836,7 +841,15 @@
         fail("Static view — 3D unavailable");
         return;
       }
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      /* Drawn to a budget of pixels rather than a flat 2x. A large Retina
+         window at 2x is ten million of them, every frame, and that is what
+         the scrolling was waiting for. The interface on the glass is DOM, so
+         it stays at full sharpness whatever this is set to. */
+      var BUDGET = 3.2e6, quality = 1;
+      function density(w, h) {
+        return Math.max(0.75, Math.min(window.devicePixelRatio || 1, 2,
+          Math.sqrt(BUDGET / Math.max(w * h, 1))) * quality);
+      }
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -1063,12 +1076,16 @@
         fail("Static view — model unavailable");
       });
 
+      /* True once the picture on the canvas is the one it would draw again. */
+      var settled = false;
       function resize() {
         var w = host.clientWidth || 600;
         var h = host.clientHeight || 420;
+        renderer.setPixelRatio(density(w, h));
         renderer.setSize(w, h, false);
         cam.aspect = w / h;
         cam.updateProjectionMatrix();
+        settled = false;   // resizing clears the canvas
       }
       resize();
       var ro = new ResizeObserver(resize);
@@ -1125,16 +1142,36 @@
 
       var t = 0;
       var running = true;
+      var slow = 0, frames = 0;
       function ease(v) {
         v = v < 0 ? 0 : v > 1 ? 1 : v;
         return v < 0.5 ? 2 * v * v : 1 - Math.pow(2 - 2 * v, 2) / 2;
       }
 
-      function loop() {
-        if (!canvas.isConnected) return;
-        requestAnimationFrame(loop);
-        if (!running) return;
-        t += 0.016;
+      /* One frame, called by the opening sequence just before it lays the
+         interface on the glass. They used to run on two timers, so the
+         interface was always placed against where the phone had been a frame
+         earlier, and slid about on it whenever the page moved. */
+      function frame(dt) {
+        if (!running || !canvas.isConnected) return;
+        /* Closed in on the glass nothing here moves any more. */
+        var still = zoomT >= 1 && faceAngle !== null;
+        if (still && settled) return;
+        settled = still;
+
+        /* A machine that cannot hold the rate gets fewer pixels, once or
+           twice, rather than a stutter. */
+        if (dt > 0 && dt < 0.2) {
+          frames++;
+          if (dt > 0.024) slow++;
+          if (frames >= 45) {
+            if (slow > 20 && quality > 0.5) { quality *= 0.75; resize(); settled = false; }
+            frames = slow = 0;
+          }
+        }
+        // Sixtieths of a second gone by, so 120Hz does not run at double speed.
+        var beat = Math.min(dt, 0.05) * 60;
+        t += 0.016 * beat;
         /* Which way up the phone is being held is the window's business, not
            the scroll's: a landscape window is a phone on its side, and it is
            on its side from the first frame. Rolling it partway through the
@@ -1177,8 +1214,8 @@
         } else {
           spinAtZoom = null;
           if (!dragging) {
-            vel *= 0.94;
-            spin += vel + 0.0032;
+            vel *= Math.pow(0.94, beat);
+            spin += (vel + 0.0032) * beat;
           }
           body.rotation.y = spin;
           body.rotation.x = tilt * 0.5;
@@ -1189,9 +1226,9 @@
         }
         renderer.render(scene, cam);
       }
-      loop();
 
       stageCtl = {
+        frame: frame,
         zoom: function (t, landscape) { zoomT = t; zoomLand = !!landscape; },
 
         /* The four corners of the glass as the renderer puts them on screen
@@ -1598,11 +1635,41 @@
       return "matrix3d(" + m.map(function (n) { return n.toFixed(6); }).join(",") + ")";
     }
 
+    /* Write a style only when it has changed: half of these stand still for
+       most of the sequence, and each write costs the browser a restyle. */
+    var held = new Map();
+    function put(el, prop, value) {
+      var seen = held.get(el);
+      if (!seen) held.set(el, seen = {});
+      if (seen[prop] === value) return;
+      seen[prop] = value;
+      if (prop.charAt(0) === "-") el.style.setProperty(prop, value);
+      else el.style[prop] = value;
+    }
+
+    /* The sequence follows the scroll rather than being nailed to it. A mouse
+       wheel arrives in steps, and drawn step for step that is a judder; eased
+       over about a tenth of a second it is a camera move. */
+    var shownP = null, then = 0;
+    function follow(now) {
+      var want = progress();
+      var dt = then ? (now - then) / 1000 : 0;
+      then = now;
+      if (shownP === null || dt > 0.5) shownP = want;
+      else shownP += (want - shownP) * (1 - Math.exp(-dt * 13));
+      if (Math.abs(want - shownP) < 0.00004) shownP = want;
+      return { p: shownP, dt: dt, there: shownP === want };
+    }
+
+    var home = $("#scr-home");
+    var iconBox = null;
     var queued = false;
-    function draw() {
+    function draw(now) {
       queued = false;
       if (!bounds) slices();
-      var p = progress();
+      var step = follow(now || performance.now());
+      var p = step.p;
+      if (!live && !step.there) request();
       var landscape = window.innerWidth / window.innerHeight >= 1.3;
 
       var zoom = localFor("zoom", p);
@@ -1613,11 +1680,19 @@
          in front of the phone, so once it has gone it is taken out of the
          way entirely rather than left hanging over the display. */
       var heroOut = clamp01(zoom / 0.34);
-      hero.style.opacity = String(1 - heroOut);
-      hero.style.transform = "translateY(" + (-30 * heroOut).toFixed(2) + "px)";
-      hero.style.visibility = heroOut < 1 ? "" : "hidden";
+      put(hero, "opacity", String(1 - heroOut));
+      put(hero, "transform", "translateY(" + (-30 * heroOut).toFixed(2) + "px)");
+      put(hero, "visibility", heroOut < 1 ? "" : "hidden");
 
-      if (stageCtl) stageCtl.zoom(zoom, landscape);
+      if (stageCtl) {
+        stageCtl.zoom(zoom, landscape);
+        stageCtl.frame(step.dt);
+      }
+
+      /* Only one of the two screens is ever in view outside the unlock, and
+         a frosted dock is dear to draw behind a picture that covers it. */
+      if (home) put(home, "visibility", unlock > 0 ? "visible" : "hidden");
+      put(lock, "visibility", unlock < 1 ? "visible" : "hidden");
 
       /* ── the display ──────────────────────────────────────────────────
          The interface is not faded in over the render at some point partway
@@ -1647,7 +1722,7 @@
       }
 
       var m = mapTo(boxW, boxH, q.tl, q.tr, q.br, q.bl);
-      if (m) screen.style.transform = m;
+      if (m) put(screen, "transform", m);
 
       /* Nothing about the scroll decides whether the display is on. The only
          thing that hides it is the phone's own back being turned: the screen
@@ -1657,7 +1732,7 @@
          an angle while it drifts under the hero, and square-on and full size
          by the time the camera has closed. */
       var seen = clamp01((q.facing - 0.18) / 0.28);
-      screen.style.opacity = seen.toFixed(3);
+      put(screen, "opacity", seen.toFixed(3));
 
       /* The glass over it. Square-on it is almost nothing; off-axis it catches
          a long diagonal highlight, goes milky at the rim and the panel itself
@@ -1666,51 +1741,57 @@
          onto the render. */
       if (sheet) {
         var face = q.facing < 0 ? 0 : q.facing;
-        sheet.style.setProperty("--sheen", (0.1 + 0.6 * (1 - face * face)).toFixed(3));
-        sheet.style.setProperty("--dim", (0.4 * (1 - face)).toFixed(3));
+        put(sheet, "--sheen", (0.1 + 0.6 * (1 - face * face)).toFixed(3));
+        put(sheet, "--dim", (0.4 * (1 - face)).toFixed(3));
         /* The reflection the glass itself used to throw, now drawn over the
            interface. It never reaches zero: a screen square-on still holds a
            soft bloom off the room, and dropping it to nothing at the end of
            the dolly is the exact moment the phone would flatten into a
            screenshot. It does swell as the phone turns, which is what glass
            does. */
-        sheet.style.setProperty("--glare", (0.34 + 0.46 * (1 - face * face)).toFixed(3));
+        put(sheet, "--glare", (0.34 + 0.46 * (1 - face * face)).toFixed(3));
       }
 
       /* The phone stays. It is the thing being used, so it only goes when the
          Gallery leaves it and takes the window. */
-      if (canvas) canvas.style.opacity = String(1 - clamp01((opening - 0.08) / 0.3));
+      if (canvas) put(canvas, "opacity", String(1 - clamp01((opening - 0.08) / 0.3)));
 
       /* unlock: the lock screen lifts, One UI's own gesture. */
       var eu = ease(unlock);
-      lock.style.transform = "translateY(" + (-100 * eu).toFixed(2) + "%)";
-      lock.style.opacity = String(1 - clamp01((unlock - 0.5) / 0.5));
+      put(lock, "transform", "translateY(" + (-100 * eu).toFixed(2) + "%)");
+      put(lock, "opacity", String(1 - clamp01((unlock - 0.5) / 0.5)));
 
       /* open: the Gallery icon's rounded square grows into the app. */
-      if (openIn) openIn.style.opacity = String(clamp01((opening - 0.25) / 0.35));
+      if (openIn) put(openIn, "opacity", String(clamp01((opening - 0.25) / 0.35)));
       if (opening > 0 && icon) {
-        var r = icon.getBoundingClientRect();
+        /* The phone has stopped by now, so where the icon is only has to be
+           asked once per opening. */
+        var r = iconBox || (iconBox = icon.getBoundingClientRect());
         var eo = ease(opening);
         var inv = 1 - eo;
-        open.style.opacity = "1";
-        open.style.clipPath = "inset(" +
+        put(open, "opacity", "1");
+        put(open, "clipPath", "inset(" +
           (r.top * inv).toFixed(1) + "px " +
           ((window.innerWidth - r.right) * inv).toFixed(1) + "px " +
           ((window.innerHeight - r.bottom) * inv).toFixed(1) + "px " +
-          (r.left * inv).toFixed(1) + "px round " + (26 * inv).toFixed(1) + "px)";
+          (r.left * inv).toFixed(1) + "px round " + (26 * inv).toFixed(1) + "px)");
       } else {
-        open.style.opacity = "0";
+        iconBox = null;
+        put(open, "opacity", "0");
       }
 
       /* The last stretch hands the window to the real page underneath. */
-      sticky.style.opacity = String(1 - clamp01((opening - 0.76) / 0.24));
+      var gone = 1 - clamp01((opening - 0.76) / 0.24);
+      put(sticky, "opacity", String(gone));
+      // The flight is waiting underneath, and it is there to be clicked.
+      put(sticky, "pointerEvents", gone < 0.5 ? "none" : "");
 
       var shown = clamp01((opening - 0.62) / 0.3);
       if (tabbar) {
-        tabbar.style.opacity = String(shown);
-        tabbar.style.visibility = shown > 0 ? "visible" : "hidden";
+        put(tabbar, "opacity", String(shown));
+        put(tabbar, "visibility", shown > 0 ? "visible" : "hidden");
       }
-      if (chrome) chrome.style.opacity = String(shown);
+      if (chrome) put(chrome, "opacity", String(shown));
     }
 
     function request() {
@@ -1725,27 +1806,132 @@
        runs every frame rather than only on scroll. Off screen it stops, and
        scroll and resize are enough to pick it up again. */
     var live = false;
-    function tick() {
+    function tick(now) {
       if (!live) return;
       requestAnimationFrame(tick);
-      draw();
+      draw(now);
     }
     var watch = new IntersectionObserver(function (entries) {
       var seen = entries.some(function (e) { return e.isIntersecting; });
       if (seen === live) return;
       live = seen;
-      if (live) tick(); else request();
+      if (live) requestAnimationFrame(tick); else request();
     }, { rootMargin: "120px" });
     watch.observe(sticky);
 
     on(window, "scroll", request, { passive: true });
-    on(window, "resize", function () { bounds = null; request(); });
+    on(window, "resize", function () { bounds = null; iconBox = null; request(); });
     draw();
+  }
+
+  /* ---------------------------------------------------------- flight ---- */
+  /* Out of the phone and into the Gallery: the album covers hang in space and
+     scrolling carries you through them. Every cover is the link it looks like.
+
+     The room is one element moved along z, so a frame costs a single
+     transform and the compositor does the rest; the covers themselves are
+     placed once. All of these albums are in the grid straight after, which is
+     what keyboards, screen readers, reduced motion and no-script get. */
+  function initFlight() {
+    var root = $("#flight");
+    if (!root || reduceMotion) return;
+    var cards = $$(".fly-card", root);
+    var room = $(".fly-room", root);
+    var stage = $(".fly-stage", root);
+    var name = $("#fly-name"), kind = $("#fly-kind"), count = $("#fly-count");
+    if (cards.length < 3 || !room || !stage) return;
+    root.classList.add("is-on");
+
+    var GAP = 820;           // between one cover and the next, in px of depth
+    var LEAD = 640;          // how far off the first one starts
+    var end = LEAD + GAP * (cards.length - 1) - 60;
+    var span = 1, vw = 0, vh = 0, topY = 0;
+
+    function lay() {
+      vw = window.innerWidth; vh = window.innerHeight;
+      topY = root.getBoundingClientRect().top + window.scrollY;
+      span = Math.max(1, root.offsetHeight - stage.offsetHeight);
+      cards.forEach(function (card, i) {
+        /* Left and right by turns, wandering up and down, and the last one
+           dead ahead so the flight arrives somewhere. */
+        var last = i === cards.length - 1;
+        var side = i % 2 ? 1 : -1;
+        var x = last ? 0 : side * vw * (vw < 700 ? 0.17 : 0.235) * (1 + 0.16 * Math.sin(i * 2.4));
+        var y = last ? -vh * 0.03 : vh * 0.13 * Math.sin(i * 1.9 + 0.6) - vh * 0.03;
+        card.style.transform = "translate(-50%,-50%) translate3d(" + x.toFixed(1) + "px," +
+          y.toFixed(1) + "px," + (-(LEAD + GAP * i)) + "px) rotateY(" + (last ? 0 : side * -9) + "deg)";
+      });
+    }
+
+    var z = null, then = 0, lean = 0, leanWant = 0, nod = 0, nodWant = 0;
+    var current = -1, live = false, last = [];
+
+    function frame(now) {
+      if (!live) { then = 0; return; }
+      requestAnimationFrame(frame);
+      var dt = then ? Math.min((now - then) / 1000, 0.1) : 0;
+      then = now;
+
+      var want = Math.max(0, Math.min(1, (window.scrollY - topY) / span)) * end;
+      z = z === null ? want : z + (want - z) * (1 - Math.exp(-dt * 9));
+      if (Math.abs(want - z) < 0.2) z = want;
+      var k = 1 - Math.exp(-dt * 5);
+      lean += (leanWant - lean) * k;
+      nod += (nodWant - nod) * k;
+
+      var move = "rotateX(" + nod.toFixed(3) + "deg) rotateY(" + lean.toFixed(3) +
+        "deg) translate3d(0,0," + z.toFixed(2) + "px)";
+      if (move !== last.move) { room.style.transform = move; last.move = move; }
+
+      var ahead = cards.length - 1;
+      for (var i = 0; i < cards.length; i++) {
+        var off = LEAD + GAP * i - z;         // how far in front of us it is
+        var seen = off > 0
+          ? 1 - Math.max(0, Math.min(1, (off - 900) / 2100))
+          : 1 - Math.min(1, -off / 420);
+        seen = Math.round(seen * 100) / 100;
+        if (last[i] !== seen) {
+          last[i] = seen;
+          cards[i].style.opacity = seen;
+          cards[i].style.visibility = seen > 0 ? "visible" : "hidden";
+          cards[i].style.pointerEvents = seen > 0.45 ? "auto" : "none";
+        }
+        if (off > -140 && i < ahead) ahead = i;
+      }
+      if (ahead !== current) {
+        current = ahead;
+        var c = cards[ahead];
+        if (name) name.textContent = c.getAttribute("data-name");
+        if (kind) kind.textContent = c.getAttribute("data-kind");
+        if (count) count.textContent = (ahead + 1 < 10 ? "0" : "") + (ahead + 1);
+      }
+    }
+
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      // From the window: the stage itself lets every pointer through.
+      on(window, "pointermove", function (e) {
+        if (!live) return;
+        leanWant = (e.clientX / vw - 0.5) * 5;
+        nodWant = (0.5 - e.clientY / vh) * 3.4;
+      });
+      on(document.documentElement, "pointerleave", function () { leanWant = nodWant = 0; });
+    }
+
+    lay();
+    new IntersectionObserver(function (entries) {
+      var seen = entries[entries.length - 1].isIntersecting;
+      if (seen === live) return;
+      live = seen;
+      if (live) requestAnimationFrame(frame);
+    }, { rootMargin: "60px" }).observe(root);
+    on(window, "resize", lay);
+    on(window, "load", lay);
   }
 
   /* --------------------------------------------------------------- go ---- */
   document.addEventListener("DOMContentLoaded", function () {
     initDevice();
+    initFlight();
     initOpening();
     initStageCue();
     initWeather();

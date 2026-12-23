@@ -101,8 +101,40 @@
   </div>
 </div>
 
+{# ── The flight ──────────────────────────────────────────────────────────
+   Out of the phone and through the albums. Script switches it on; without it,
+   or with motion reduced, it is not there at all. Every album in it is also
+   in the grid directly below, so it is hidden from assistive tech and the tab
+   order rather than read out twice. #}
+{% if flight|length >= 3 %}
+<div class="fly" id="flight" style="--n:{{ flight|length }}">
+  <div class="fly-stage">
+    <div class="fly-room" aria-hidden="true">
+      {% for s in flight %}
+      {%- set c = s.thumbs[0] %}
+      {%- set wide = c.width > c.height %}
+      <a class="fly-card{{ ' fly-card--wide' if wide }}" href="{{ url_for('series_detail', slug=s.slug) }}" tabindex="-1"
+         data-name="{{ s.title }}" data-kind="{{ s.category.label }}"
+         style="aspect-ratio:{{ c.width }}/{{ c.height }};background:{{ c.placeholder_color }}">
+        <img src="{{ c.src }}" srcset="{{ c.srcset }}" sizes="{{ '(max-width:700px) 74vw, 600px' if wide else '(max-width:700px) 54vw, 360px' }}"
+             width="{{ c.width }}" height="{{ c.height }}" alt="" loading="lazy" decoding="async" draggable="false">
+      </a>
+      {% endfor %}
+    </div>
+    <div class="fly-hud">
+      <div aria-hidden="true">
+        <span class="fly-kind" id="fly-kind">{{ flight[0].category.label }}</span>
+        <span class="fly-name" id="fly-name">{{ flight[0].title }}</span>
+        <span class="fly-count num"><b id="fly-count">01</b> / {{ '%02d'|format(flight|length) }}</span>
+      </div>
+      <a class="u-chip fly-skip" href="#albums">Skip to all albums</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {# ── The Gallery proper ───────────────────────────────────────────────── #}
-<div class="u-sec">
+<div class="u-sec" id="albums">
   <h2>Essential albums</h2>
   <a class="u-more" href="{{ url_for('series_index') }}">View all</a>
 </div>
