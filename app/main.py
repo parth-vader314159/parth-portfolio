@@ -96,6 +96,11 @@ app.include_router(auth.router)
 app.include_router(admin.router)
 
 
+# Photographs held off the app come from another origin, which the browser will
+# refuse to draw unless the policy names it.
+_IMG_SOURCES = ("'self'", "data:", "blob:", settings.media_source)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response: Response = await call_next(request)
@@ -114,7 +119,7 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
-        "img-src 'self' data: blob:; "
+        f"img-src {' '.join(filter(None, _IMG_SOURCES))}; "
         "connect-src 'self' blob: https://wttr.in; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "

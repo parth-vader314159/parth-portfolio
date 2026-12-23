@@ -120,6 +120,19 @@ class Settings(BaseSettings):
         return bool(self.cloudinary_cloud_name or self.s3_bucket)
 
     @property
+    def media_source(self) -> str:
+        """Where a browser fetches photographs from, for the CSP's img-src.
+
+        Empty when the app serves them itself. Kept to this account's own
+        folder, since every Cloudinary customer shares the one hostname.
+        """
+        if self.cloudinary_cloud_name:
+            return f"https://res.cloudinary.com/{self.cloudinary_cloud_name}/"
+        if self.s3_bucket:
+            return self.s3_public_base_url.rstrip("/") + "/"
+        return ""
+
+    @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
 
