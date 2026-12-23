@@ -768,7 +768,7 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .fly.is-on {
   display: block; position: relative; z-index: 1;
   margin-top: -100vh; margin-top: -100svh;
-  height: calc(100vh + var(--n) * 30vh);
+  height: calc(100vh + var(--n) * 45vh);
 }
 .fly-stage {
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;

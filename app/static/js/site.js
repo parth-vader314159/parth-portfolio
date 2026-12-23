@@ -1650,13 +1650,21 @@
     /* The sequence follows the scroll rather than being nailed to it. A mouse
        wheel arrives in steps, and drawn step for step that is a judder; eased
        over about a tenth of a second it is a camera move. */
+    var PACE = 0.2;          // of the whole sequence, per second
     var shownP = null, then = 0;
     function follow(now) {
       var want = progress();
       var dt = then ? (now - then) / 1000 : 0;
       then = now;
       if (shownP === null || dt > 0.5) shownP = want;
-      else shownP += (want - shownP) * (1 - Math.exp(-dt * 13));
+      else {
+        var move = (want - shownP) * (1 - Math.exp(-dt * 9));
+        /* And never faster than it can be watched: a hard flick used to land
+           on the far side of the unlock without having shown it. Someone who
+           has left the sequence altogether is not made to wait for it. */
+        var most = want > 0 && want < 1 ? dt * PACE : 1;
+        shownP += Math.max(-most, Math.min(most, move));
+      }
       if (Math.abs(want - shownP) < 0.00004) shownP = want;
       return { p: shownP, dt: dt, there: shownP === want };
     }
@@ -1873,7 +1881,12 @@
       then = now;
 
       var want = Math.max(0, Math.min(1, (window.scrollY - topY) / span)) * end;
-      z = z === null ? want : z + (want - z) * (1 - Math.exp(-dt * 9));
+      if (z === null) z = want;
+      else {
+        // About two covers a second at the most, however hard the flick.
+        var most = want > 0 && want < end ? dt * GAP * 2 : end;
+        z += Math.max(-most, Math.min(most, (want - z) * (1 - Math.exp(-dt * 7))));
+      }
       if (Math.abs(want - z) < 0.2) z = want;
       var k = 1 - Math.exp(-dt * 5);
       lean += (leanWant - lean) * k;
