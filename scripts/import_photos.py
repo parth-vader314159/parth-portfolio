@@ -6,7 +6,7 @@ become the albums, and the camera's own metadata fills in the exposure and
 the date, which is information that was in the file all along.
 
     photos/
-      Automobile/                 <- a category: one of the site's five
+      Automobile/                 <- a category: one of the site's own
         Speed Demons/             <- an album, created if it does not exist
           IMG_1847.jpg
           IMG_1852.jpg
