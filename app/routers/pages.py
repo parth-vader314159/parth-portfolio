@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -318,7 +319,7 @@ def contact_submit(
 
     # POST/redirect/GET so a refresh cannot resubmit the brief.
     return RedirectResponse(
-        f"{request.url_for('contact')}?sent=1&email={payload.email}",
+        f"{request.url_for('contact')}?{urlencode({'sent': 1, 'email': payload.email})}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 

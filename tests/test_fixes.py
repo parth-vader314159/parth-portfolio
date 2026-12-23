@@ -104,7 +104,7 @@ def test_throttle_blocks_after_the_limit_and_persists(client, admin, db):
             data={"email": ADMIN_EMAIL, "password": "wrong", "next": "/admin"},
             follow_redirects=False,
         )
-    # The ninth is refused with 429 — and the count that did it is in Neon,
+    # The ninth is refused with 429 — and the count that did it is in the database,
     # not a per-process dict that a serverless restart would wipe.
     blocked = client.post(
         "/admin/login",

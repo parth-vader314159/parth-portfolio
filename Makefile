@@ -1,4 +1,4 @@
-.PHONY: install dev seed test migrate migration build lint
+.PHONY: password install dev seed test migrate migration build lint
 
 install:
 	python3.13 -m venv .venv && ./.venv/bin/pip install -r requirements-dev.txt
@@ -17,6 +17,10 @@ test:
 
 migrate:
 	./.venv/bin/alembic upgrade head
+
+# Change the admin password on whatever database .env points at.
+password:
+	./.venv/bin/python -m app.set_password
 
 migration:
 	./.venv/bin/alembic revision --autogenerate -m "$(m)"

@@ -19,6 +19,28 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+  /* Tell `fn` whenever `el` comes within `margin` px of the window, or leaves.
+     IntersectionObserver where there is one; measured on scroll where there is
+     not (Servo), because a page must not go dark for want of an observer. */
+  function onView(el, margin, fn) {
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        fn(entries[entries.length - 1].isIntersecting);
+      }, { rootMargin: margin + "px" }).observe(el);
+      return;
+    }
+    var was = null;
+    function look() {
+      var r = el.getBoundingClientRect();
+      var near = r.bottom > -margin && r.top < window.innerHeight + margin;
+      if (near !== was) { was = near; fn(near); }
+    }
+    on(window, "scroll", look, { passive: true });
+    on(window, "resize", look);
+    on(window, "load", look);
+    requestAnimationFrame(look);
+  }
+
   /* ----------------------------------------------------------- progress --- */
   function initProgress() {
     var bar = $("#prog");
@@ -247,8 +269,36 @@
       if (index < 0) index = 0;
       lastFocus = document.activeElement;
       previousUrl = location.pathname + location.search;
+      var from = el.getBoundingClientRect();
+      var grows = !reduceMotion && typeof img.animate === "function";
+      dialog.classList.toggle("lb--grow", grows);
       dialog.showModal();
       render();
+      if (grows) growFrom(from, el);
+    }
+
+    /* The picture opens out of the tile that was tapped, as it does in the
+       Gallery on the phone: it starts exactly over the tile, cropped the way
+       the tile crops it, and uncrops as it comes up to size. */
+    function growFrom(tile, el) {
+      function go() {
+        var to = img.getBoundingClientRect();
+        if (!dialog.open || plates[index] !== el || !to.width || !to.height || !tile.width) return;
+        var s = Math.max(tile.width / to.width, tile.height / to.height);
+        var cropX = Math.max(0, (1 - tile.width / (to.width * s)) * 50);
+        var cropY = Math.max(0, (1 - tile.height / (to.height * s)) * 50);
+        var dx = tile.left + tile.width / 2 - (to.left + to.width / 2);
+        var dy = tile.top + tile.height / 2 - (to.top + to.height / 2);
+        dialog.classList.add("lb--growing");
+        var grow = img.animate([
+          { transform: "translate(" + dx + "px," + dy + "px) scale(" + s + ")",
+            clipPath: "inset(" + cropY + "% " + cropX + "% round " + 12 / s + "px)" },
+          { transform: "none", clipPath: "inset(0% 0% round 0px)" }
+        ], { duration: 380, easing: "cubic-bezier(.2, .85, .25, 1)" });
+        grow.onfinish = grow.oncancel = function () { dialog.classList.remove("lb--growing"); };
+      }
+      if (img.complete && img.naturalWidth) go();
+      else img.addEventListener("load", go, { once: true });
     }
 
     function step(delta) {
@@ -519,6 +569,14 @@
       if (reveal) reveal.observe(grid);
     }
 
+    /* Fresh pictures arrive one after another rather than all at once. */
+    function arrive(from) {
+      $$(".u-thumb", grid).slice(from).forEach(function (el, i) {
+        el.style.setProperty("--i", String(Math.min(i, 12)));
+        el.classList.add("u-in");
+      });
+    }
+
     function load(category, offset, append) {
       setBusy(true);
       var limit = append ? 12 : 13;
@@ -534,8 +592,11 @@
           if (!append) {
             if (!page.items.length) { renderEmpty(category); afterRender(page); return; }
             grid.innerHTML = page.items.map(tileMarkup).join("");
+            arrive(0);
           } else {
+            var had = $$(".u-thumb", grid).length;
             grid.insertAdjacentHTML("beforeend", page.items.map(tileMarkup).join(""));
+            arrive(had);
           }
           afterRender(page);
         })
@@ -798,6 +859,8 @@
 
     // Don't spend a GL context on someone who asked for less motion.
     if (reduceMotion) { fail("Static view — motion reduced"); return; }
+    // Nor on a phone that has no screen to show (see canOpen).
+    if (!canOpen) { fail("Scroll to the albums"); return; }
 
     /* Nor about 1.7MB on someone who has said they are paying for every
        byte, or whose connection would spend half a minute on it. The page
@@ -811,12 +874,12 @@
       return;
     }
 
-    var io = new IntersectionObserver(function (entries, self) {
-      if (!entries.some(function (e) { return e.isIntersecting; })) return;
-      self.disconnect();
+    var asked = false;
+    onView(canvas, 200, function (near) {
+      if (!near || asked) return;
+      asked = true;
       start();
-    }, { rootMargin: "200px" });
-    io.observe(canvas);
+    });
 
     function start() {
       var threeUrl = canvas.getAttribute("data-three");
@@ -1088,8 +1151,8 @@
         settled = false;   // resizing clears the canvas
       }
       resize();
-      var ro = new ResizeObserver(resize);
-      ro.observe(host);
+      if ("ResizeObserver" in window) new ResizeObserver(resize).observe(host);
+      else on(window, "resize", resize);
 
       /* A finger has to be read before it is obeyed. `touch-action: pan-y`
          lets the browser scroll the page on a vertical swipe, but it only
@@ -1303,10 +1366,7 @@
       };
 
       // Don't burn a GPU on a canvas nobody can see.
-      var vis = new IntersectionObserver(function (entries) {
-        running = entries.some(function (e) { return e.isIntersecting; });
-      });
-      vis.observe(canvas);
+      onView(canvas, 0, function (seen) { running = seen; });
       on(document, "visibilitychange", function () {
         if (!document.hidden) running = true;
       });
@@ -1513,6 +1573,29 @@
      The track below the sticky stage supplies the distance and each act owns
      a slice of it. Nothing here is navigation — the tab bar and the Gallery
      below are — so the whole stage is inert and hidden from assistive tech. */
+  /* The phone's interface is sized against its own screen. An engine without
+     container units (Servo, today) would draw it as a heap of giant icons, so
+     there the page opens on the headline and goes straight to the albums. */
+  var canOpen = !!(window.CSS && CSS.supports && CSS.supports("container-type", "size"));
+
+  function skipOpening() {
+    var scroll = $("#dev-scroll");
+    if (!scroll) return;
+    canOpen = false;
+    // The flight normally slides in underneath the end of the opening.
+    var flight = $("#flight");
+    if (flight) flight.style.marginTop = "0";
+    var sticky = $(".dev-sticky", scroll), chrome = $(".u-chrome"), bar = $(".u-tabbar");
+    scroll.style.height = "auto";
+    if (sticky) { sticky.style.position = "static"; sticky.style.height = "72vh"; sticky.style.opacity = "1"; }
+    [".dev-track", "#dev-screen", "#dev-open"].forEach(function (sel) {
+      var el = $(sel, scroll);
+      if (el) el.style.display = "none";
+    });
+    if (chrome) chrome.style.opacity = "1";
+    if (bar) { bar.style.opacity = "1"; bar.style.visibility = "visible"; }
+  }
+
   function initOpening() {
     var scroll = $("#dev-scroll");
     if (!scroll) return;
@@ -1536,16 +1619,7 @@
     var chrome = $(".u-chrome");
 
     /* Reduced motion gets the end state at once: the hero, then the page. */
-    if (reduceMotion) {
-      scroll.style.height = "auto";
-      sticky.style.position = "static";
-      sticky.style.height = "72vh";
-      var track = $(".dev-track", scroll);
-      if (track) track.style.display = "none";
-      screen.style.display = "none";
-      if (chrome) chrome.style.opacity = "1";
-      return;
-    }
+    if (reduceMotion || !canOpen) { skipOpening(); return; }
 
     function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     function ease(v) { return v < 0.5 ? 2 * v * v : 1 - Math.pow(2 - 2 * v, 2) / 2; }
@@ -1819,13 +1893,11 @@
       requestAnimationFrame(tick);
       draw(now);
     }
-    var watch = new IntersectionObserver(function (entries) {
-      var seen = entries.some(function (e) { return e.isIntersecting; });
+    onView(sticky, 120, function (seen) {
       if (seen === live) return;
       live = seen;
       if (live) requestAnimationFrame(tick); else request();
-    }, { rootMargin: "120px" });
-    watch.observe(sticky);
+    });
 
     on(window, "scroll", request, { passive: true });
     on(window, "resize", function () { bounds = null; iconBox = null; request(); });
@@ -1931,30 +2003,48 @@
     }
 
     lay();
-    new IntersectionObserver(function (entries) {
-      var seen = entries[entries.length - 1].isIntersecting;
+    onView(root, 60, function (seen) {
       if (seen === live) return;
       live = seen;
       if (live) requestAnimationFrame(frame);
-    }, { rootMargin: "60px" }).observe(root);
+    });
     on(window, "resize", lay);
     on(window, "load", lay);
   }
 
   /* --------------------------------------------------------------- go ---- */
+  /* Each part starts on its own. They used to run as one list, so the first
+     thing a browser lacked took everything after it down too: on Servo that
+     was the opening, the menu, the viewer and every revealed section, and the
+     site was a black page. Now a part that fails is just absent, and the two
+     that hide content put it back. */
+  function attempt(fn, otherwise) {
+    try { return fn(); }
+    catch (err) {
+      console.error("site: a part could not start", err);
+      if (otherwise) otherwise();
+      return null;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
-    initDevice();
-    initFlight();
-    initOpening();
-    initStageCue();
-    initWeather();
-    initProgress();
-    var reveal = initReveal();
-    initMenu();
-    var lightbox = initLightbox();
-    initArchive(lightbox, reveal);
-    initShootType();
-    initInquiryForm();
-    initStage();
+    attempt(initDevice);
+    attempt(initFlight, function () {
+      var root = $("#flight");
+      if (root) root.classList.remove("is-on");
+    });
+    attempt(initOpening, skipOpening);
+    attempt(initStageCue);
+    attempt(initWeather);
+    attempt(initProgress);
+    var reveal = attempt(initReveal, function () {
+      $$("[data-reveal],[data-reveal-wipe]").forEach(function (el) { el.classList.add("in"); });
+    });
+    attempt(initMenu);
+    var lightbox = attempt(initLightbox);
+    attempt(function () { initArchive(lightbox, reveal); });
+    attempt(initShootType);
+    attempt(initInquiryForm);
+    attempt(initStage);
   });
 })();

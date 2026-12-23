@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 107 tests |
+| Tests | pytest + httpx | 128 tests |
 
 ---
 
@@ -170,9 +170,7 @@ Before going live:
 
 > **This site is live on Vercel**, with the database on Neon and the
 > photographs on Cloudinary — the step-by-step walkthrough is in
-> [DEPLOY.md](DEPLOY.md). None of the three asks for a card. The Render notes
-> below are kept because the app still runs there unchanged; only "the app"
-> row differs (Vercel instead of Render, and Vercel does not sleep).
+> [DEPLOY.md](DEPLOY.md). None of the three asks for a card.
 
 Three free accounts, none of which expire or ask for a card. The database and
 the photographs live off the app on purpose: a free serverless host has no
@@ -192,8 +190,8 @@ card before they will switch on, free allowance or not. The app still speaks
 S3 if you ever want a bucket — set the `S3_*` variables instead and it will
 use them.
 
-`render.yaml` is a Blueprint describing the web service only. The database
-and the bucket are created by hand, once, and pasted into its environment.
+`render.yaml` is a leftover Blueprint for running the app on Render instead;
+the live site does not use it.
 
 ### 1. The database — Neon
 
@@ -240,8 +238,9 @@ on storage and bandwidth rather than on work already done.
 
    Re-run `alembic upgrade head` the same way whenever a migration is added
    (this is how `login_attempts` was applied).
-5. Sign in at `https://<your-app>.vercel.app/admin` and upload your
-   photographs. Clear `ADMIN_PASSWORD` from your shell history afterwards.
+5. Upload photographs from a local run (`make dev`), which shares the database
+   and photo store: Vercel refuses request bodies over 4.5 MB.
+6. To change the password later: `make password`.
 
 ### What the free tier actually costs you
 
@@ -262,7 +261,7 @@ that an edit in `/admin` can take about a minute, and one refresh, to appear.
 
 Update `BASE_URL` to the real origin (e.g. `https://parthsharma.photo`).
 Canonical URLs, OG tags and `sitemap.xml` are built from it, so leaving the
-`onrender.com` default will point search engines and link previews at the
+`vercel.app` address will point search engines and link previews at the
 wrong host.
 
 ### Where uploads go

@@ -14,39 +14,39 @@ Three free services, each doing the one thing it gives away:
 | The database | **Neon** Postgres | albums, photos, enquiries, admin login |
 | The photographs | **Cloudinary** | the image files and their CDN |
 
-The app is a real server, so — unlike the old GitHub Pages idea — the admin
-area is online too. You add photographs through it from any browser; there is
-no "publish" step and nothing to run on your own machine for day-to-day use.
+The app is a real server, so the admin area is online too, and there is no
+"publish" step.
 
 ## Adding photographs, from now on
 
-1. Go to **https://parth-portfolio-xi-six.vercel.app/admin** and sign in.
-2. Upload, arrange, publish/feature, or delete — exactly as before.
-3. The change is live within about a minute. (Public pages are cached at
-   Vercel's edge for a minute for speed, so a just-made edit can take one
-   refresh to show.)
+**Upload from your own machine, not from the live admin.** Vercel refuses any
+upload over 4.5 MB, and most photographs are bigger than that. Your local copy
+uses the same database and photo store, so what you add there is live at once.
 
-Uploads go straight to Cloudinary and the row is written to Neon, so the
-change is permanent the moment the upload succeeds.
+1. Run `make dev` and open **http://localhost:8000/admin**.
+2. Sign in, then upload, arrange, publish or delete.
+3. For whole folders at once: `make import FOLDER=path DRY=1` to preview, then
+   again without `DRY=1`. Each folder becomes an album.
+
+Editing text, publishing, reordering and reading enquiries all work on the live
+admin too: **https://parth-portfolio-xi-six.vercel.app/admin**. Public pages are
+kept at Vercel's edge for a minute, so an edit can take that long, and one
+refresh, to show.
 
 ## The admin login
 
-The admin is protected by an Argon2-hashed password and a signed, httpOnly
-session cookie. After eight wrong passwords from one address the form refuses
-for fifteen minutes (that count is kept in Neon, so it holds even though Vercel
-runs the app as short-lived serverless instances).
+After eight wrong passwords from one address the form refuses for fifteen
+minutes. The count is kept in the database, so it holds across Vercel's
+short-lived instances.
 
-If you ever forget the password, there is no email reset — set a new one by
-running the bootstrap against the live database from your machine, whose
-`.env` already points at Neon:
+**Forgotten the password, or want a new one?** There is no reset email. Run:
 
 ```bash
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a long new passphrase' python -m app.bootstrap
+make password
 ```
 
-Bootstrap only creates the account when none exists; to change an existing
-password, update the `admin_users` row (or delete it first, then run the
-command above).
+It asks for the new password without showing it, changes it on the live
+database, and signs every device out.
 
 ## Changing the code
 
@@ -78,8 +78,8 @@ To experiment safely, point `DATABASE_URL` at a local SQLite file
 **A photograph does not appear** — check it is published, not a draft, in the
 admin, and give the edge cache a minute.
 
-**`/admin` says too many attempts** — wait fifteen minutes, or clear the
-`login_attempts` rows for your IP in Neon.
+**`/admin` says too many attempts** — wait fifteen minutes, or run
+`make password`, which also clears the count.
 
 **A deploy fails on Vercel** — open the deployment's build log in the Vercel
 dashboard; a missing environment variable is the usual cause.

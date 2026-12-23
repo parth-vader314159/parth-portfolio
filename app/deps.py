@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import BASE_DIR, settings
 from app.db import get_db
 from app.models import AdminUser
-from app.security import COOKIE_NAME, decode_access_token
+from app.security import COOKIE_NAME, decode_access_token, session_matches
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -147,11 +147,14 @@ def get_current_admin(
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None
-    user_id = decode_access_token(token)
-    if user_id is None:
+    session = decode_access_token(token)
+    if session is None:
         return None
+    user_id, stamp = session
     user = db.get(AdminUser, user_id)
     if user is None or not user.is_active:
+        return None
+    if not session_matches(stamp, user.password_hash):
         return None
     return user
 

@@ -7,6 +7,7 @@ the same design-system components the public site uses (.nav, .table, .input,
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlencode
 
 from fastapi import (
     APIRouter,
@@ -22,6 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.db import get_db
 from app.deps import base_context, require_admin_page, templates
 from app.models import AdminUser, Category, Inquiry, InquiryStatus, Photo, Series
@@ -33,9 +35,16 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 def _redirect(path: str, **params) -> RedirectResponse:
     if params:
-        query = "&".join(f"{k}={v}" for k, v in params.items() if v is not None)
+        query = urlencode({k: v for k, v in params.items() if v is not None})
         path = f"{path}?{query}"
     return RedirectResponse(path, status_code=status.HTTP_303_SEE_OTHER)
+
+
+def _series_or_none(db: Session, raw: str) -> int | None:
+    """The album picked in the form, or none if it has since been deleted."""
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 9:
+        return None
+    return db.scalar(select(Series.id).where(Series.id == int(raw)))
 
 
 def _admin_context(request: Request, admin: AdminUser, section: str, **extra) -> dict:
@@ -165,18 +174,23 @@ async def photo_create(
     except ValueError:
         return _redirect("/admin/photos", error="Pick a category.")
 
-    data = await upload.read()
+    # Everything that can be refused is settled before any file is stored.
+    series = _series_or_none(db, series_id)
+    slug = gallery.unique_slug(db, Photo, title)
+    next_position = (db.scalar(select(func.max(Photo.position))) or 0) + 1
+
+    # One byte past the limit is enough to know it is over it.
+    data = await upload.read(settings.max_upload_bytes + 1)
     try:
         stored = images.store_image(data, upload.filename or "upload.jpg")
     except images.ImageError as exc:
         return _redirect("/admin/photos", error=str(exc))
 
-    next_position = (db.scalar(select(func.max(Photo.position))) or 0) + 1
     photo = Photo(
-        slug=gallery.unique_slug(db, Photo, title),
+        slug=slug,
         title=title,
         category=cat,
-        series_id=int(series_id) if series_id.isdigit() else None,
+        series_id=series,
         caption=caption.strip() or None,
         location=location.strip() or None,
         exposure=exposure.strip() or None,
@@ -196,8 +210,8 @@ async def photo_create(
         # bytes back out so a failed upload cannot leave files paying for storage
         # that nothing on the site will ever reference again.
         db.rollback()
-        images.delete_image(stored.filename)
-        logger.exception("Photo row failed to save; rolled back upload %s", stored.filename)
+        logger.exception("Photo row failed to save; removing upload %s", stored.filename)
+        images.discard_image(stored.filename)
         return _redirect("/admin/photos", error="Could not save that photograph. Try again.")
     logger.info("Admin %s added photo %s", admin.email, photo.slug)
     return _redirect("/admin/photos", notice=f"Added “{photo.title}”.")
@@ -234,7 +248,7 @@ def photo_update(
     if title != photo.title:
         photo.title = title
         photo.slug = gallery.unique_slug(db, Photo, title)
-    photo.series_id = int(series_id) if series_id.isdigit() else None
+    photo.series_id = _series_or_none(db, series_id)
     photo.caption = caption.strip() or None
     photo.location = location.strip() or None
     photo.exposure = exposure.strip() or None
@@ -265,10 +279,7 @@ def photo_delete(
     # The photograph is already gone from the site at this point; if the store
     # cannot be reached, the files are left behind rather than failing the
     # request, and logged so they can be swept later.
-    try:
-        images.delete_image(filename)
-    except Exception:
-        logger.exception("Deleted photo %r but could not remove its files %s", title, filename)
+    images.discard_image(filename)
     logger.info("Admin %s deleted photo %r", admin.email, title)
     return _redirect("/admin/photos", notice=f"Deleted “{title}”.")
 
@@ -360,6 +371,10 @@ def series_update(
         series.category = Category(category)
     except ValueError:
         return _redirect("/admin/series", error="Pick a category.")
+
+    if not 1900 <= year <= 2200:
+        db.rollback()
+        return _redirect("/admin/series", error="That year looks wrong.")
 
     if title != series.title:
         series.title = title

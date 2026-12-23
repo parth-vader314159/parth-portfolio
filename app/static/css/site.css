@@ -117,6 +117,10 @@ main:focus { outline: none; }
 .u-chip[aria-current] { background: var(--u-blue-dim); color: var(--u-blue); }
 .u-chip:focus-visible { outline: 2px solid var(--u-blue); outline-offset: 2px; }
 
+/* Icons carry their colour as an attribute too, for engines that draw an
+   inline SVG without the page's stylesheet (Servo: they came out solid black).
+   Everywhere else the attribute gives way to whatever the icon sits in. */
+svg[color] { color: inherit; }
 .u-icon {
   width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.7;
   fill: none; stroke-linecap: round; stroke-linejoin: round; display: block;
@@ -850,7 +854,11 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   transition: background .35s cubic-bezier(.2, .8, .2, 1);
 }
 .u-tab[aria-current] { color: var(--u-ink); font-weight: 600; }
-.u-tab[aria-current] .u-tab-in { background: rgba(242, 242, 244, .13); }
+.u-tab-in { position: relative; }
+.u-tab[aria-current] .u-tab-in::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: rgba(242, 242, 244, .13); pointer-events: none;
+}
 .u-tab i { display: grid; place-items: center; }
 .u-icon--tab { width: clamp(24px, 2.7vw, 30px); height: clamp(24px, 2.7vw, 30px); stroke-width: 1.8; }
 .u-tab:hover { color: var(--u-ink); }
@@ -1069,6 +1077,10 @@ a.row:focus-visible,
      wanted to scroll. The filmstrip below keeps its own panning. */
   touch-action: none;
 }
+/* Growing out of its tile, the picture crosses the bar and the page. */
+.lb--grow[open] { animation-name: lb-in; animation-duration: .24s; }
+.lb--growing .lb-stage { overflow: visible; background: none; z-index: 2; }
+@keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
 .lb-stage img {
   max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;
   /* Promoted while a drag is live so the frame tracks the finger on the
@@ -1316,6 +1328,20 @@ a.row:focus-visible,
 .u-chip, .btn, .btn-primary, .btn-ghost, .u-more, .lk-btn, .menu-link,
 .u-alb, .app, .u-icon--tab, .u-thumb, .u-link, .tlink {
   -webkit-tap-highlight-color: transparent;
+}
+
+.u-in { animation: tile-in .46s cubic-bezier(.2, .85, .25, 1) calc(var(--i, 0) * 28ms) both; }
+@keyframes tile-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Moving between pages: the bar stays put, the selected pill slides to the new
+   tab and the page behind changes over. The browser does all of it, and one
+   that cannot simply loads the page as before. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .u-tabbar { view-transition-name: tabbar; }
+  .u-tab[aria-current] .u-tab-in::before { view-transition-name: tab-pill; }
+  ::view-transition-group(tab-pill) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -62,12 +62,12 @@ def _throttled(db: Session, ip: str | None) -> bool:
 def _record_failure(db: Session, ip: str | None) -> None:
     if not ip:
         return
-    # Drop this address's rows that have aged out before adding the new one, so
-    # the table cannot grow without bound from one noisy source.
+    # Drop every row that has aged out, whoever it came from, so the table
+    # cannot grow without bound.
     cutoff = datetime.now(timezone.utc) - _WINDOW
-    db.query(LoginAttempt).filter(
-        LoginAttempt.source_ip == ip, LoginAttempt.created_at < cutoff
-    ).delete(synchronize_session=False)
+    db.query(LoginAttempt).filter(LoginAttempt.created_at < cutoff).delete(
+        synchronize_session=False
+    )
     db.add(LoginAttempt(source_ip=ip))
     db.commit()
 
@@ -135,7 +135,7 @@ def login_submit(
     response = RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
         COOKIE_NAME,
-        create_access_token(user.id),
+        create_access_token(user.id, user.password_hash),
         max_age=settings.access_token_ttl_minutes * 60,
         httponly=True,
         secure=settings.cookie_secure,

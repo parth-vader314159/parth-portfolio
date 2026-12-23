@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import re
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -124,9 +125,36 @@ def _edge_may_keep(request: Request, response: Response) -> bool:
 _IMG_SOURCES = ("'self'", "data:", "blob:", settings.media_source)
 
 
+def _foreign_admin_post(request: Request) -> bool:
+    """True when another site is trying to act in the admin.
+
+    The session cookie is SameSite=Lax, which already keeps it off such a
+    request; this does not rely on every browser getting that right. It covers
+    sign-in and sign-out too, which need no cookie to be abused.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return False
+    if not request.url.path.startswith("/admin"):
+        return False
+    origin = request.headers.get("origin")
+    if origin is None:
+        return request.headers.get("sec-fetch-site") in ("cross-site", "same-site")
+    ours = {request.headers.get("host"), urlsplit(settings.base_url).netloc}
+    return urlsplit(origin).netloc not in ours
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response: Response = await call_next(request)
+    if _foreign_admin_post(request):
+        response = Response("That request came from another site.", status_code=403)
+    else:
+        response = await call_next(request)
+    if request.url.path.startswith("/admin"):
+        # Enquiries and drafts: not for a shared computer's Back button.
+        response.headers["Cache-Control"] = "no-store"
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"
+    )
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
@@ -147,6 +175,7 @@ async def security_headers(request: Request, call_next):
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self'; "
+        "object-src 'none'; "
         "form-action 'self'; "
         "frame-ancestors 'self'; "
         "base-uri 'self'",

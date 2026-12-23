@@ -7,6 +7,7 @@ templates paint behind the plate while the file decodes.
 from __future__ import annotations
 
 import io
+import logging
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,11 +17,16 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.config import settings
 from app.services.storage import get_storage
 
+logger = logging.getLogger(__name__)
+
 # Widths cover the plate sizes the design actually uses: 58px series thumbs,
 # 120px recent strip, quarter-width archive cells, up to the 1280px full bleed.
 DERIVATIVE_WIDTHS = (320, 640, 1024, 1600, 2400)
 FULL_WIDTH = 2400
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "MPO"}
+# Handed to Pillow as the only decoders it may try. It knows dozens, and most
+# of its security fixes are in the ones nobody shoots in. A phone's MPO (a JPEG
+# with extra frames) comes in through the JPEG one.
+ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP")
 MAX_PIXELS = 80_000_000  # guards against decompression bombs
 
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
@@ -70,14 +76,14 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
         raise ImageError(f"That file is larger than the {limit_mb}MB limit.")
 
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
         img.verify()  # cheap structural check; consumes the handle
-        img = Image.open(io.BytesIO(data))
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ImageError("That file is not a readable image.") from exc
-
-    if img.format not in ALLOWED_FORMATS:
-        raise ImageError("Upload a JPEG, PNG or WebP.")
+        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+        img.load()  # a truncated file passes verify() and fails here
+    except UnidentifiedImageError as exc:
+        raise ImageError("Upload a JPEG, PNG or WebP.") from exc
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise ImageError("That file is damaged or too large to open.") from exc
 
     # Honour EXIF orientation so portrait frames are not stored on their side.
     img = ImageOps.exif_transpose(img)
@@ -93,6 +99,25 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
     if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
         suffix = ".jpg"
 
+    try:
+        _store_all(stem, suffix, data, img)
+    except Exception as exc:
+        # Some sizes may already be up. Take them down again rather than leave
+        # files behind that nothing will ever point at.
+        logger.exception("Storing %s failed part-way", stem)
+        discard_image(stem)
+        raise ImageError("The photo store did not accept that file. Try again.") from exc
+
+    return StoredImage(
+        filename=stem,
+        width=width,
+        height=height,
+        placeholder_color=_average_color(img),
+    )
+
+
+def _store_all(stem: str, suffix: str, data: bytes, img: Image.Image) -> None:
+    width = img.width
     storage = get_storage()
     storage.put(_original_key(stem, suffix), data)
 
@@ -107,13 +132,6 @@ def store_image(data: bytes, original_name: str) -> StoredImage:
     full = img.copy()
     full.thumbnail((FULL_WIDTH, FULL_WIDTH * 4), Image.Resampling.LANCZOS)
     storage.put(_derived_key(stem, "full"), _webp_bytes(full, 88))
-
-    return StoredImage(
-        filename=stem,
-        width=width,
-        height=height,
-        placeholder_color=_average_color(img),
-    )
 
 
 def available_widths(image_width: int) -> list[int]:
@@ -149,3 +167,13 @@ def delete_image(filename: str) -> None:
     storage = get_storage()
     storage.delete_prefix(f"originals/{filename}.")
     storage.delete_prefix(f"derived/{filename}-")
+
+
+def discard_image(filename: str) -> bool:
+    """delete_image for clean-up paths: log a store that is down, never raise."""
+    try:
+        delete_image(filename)
+        return True
+    except Exception:
+        logger.exception("Files for %s could not be removed", filename)
+        return False
