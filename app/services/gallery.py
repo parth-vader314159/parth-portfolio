@@ -40,7 +40,7 @@ def unique_slug(db: Session, model, value: str) -> str:
 
 def to_photo_out(photo: Photo) -> PhotoOut:
     out = PhotoOut.model_validate(photo)
-    out.src = images.src_for(photo.filename, 1024)
+    out.src = images.src_for(photo.filename, photo.width)
     out.srcset = images.srcset_for(photo.filename, photo.width)
     out.full = images.full_src_for(photo.filename)
     # The viewer footer wants a year and a series name; prefer the date the

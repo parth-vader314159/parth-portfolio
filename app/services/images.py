@@ -121,7 +121,14 @@ def available_widths(image_width: int) -> list[int]:
     return widths or [DERIVATIVE_WIDTHS[0]]
 
 
-def src_for(filename: str, width: int = 1024) -> str:
+def src_for(filename: str, image_width: int, target: int = 1024) -> str:
+    """The plain `src`: the largest derivative up to `target` that exists.
+
+    A photograph narrower than `target` never had one made, so asking for it
+    by name would be a broken link anywhere `srcset` is not used.
+    """
+    widths = available_widths(image_width)
+    width = max((w for w in widths if w <= target), default=widths[0])
     return get_storage().url(_derived_key(filename, str(width)))
 
 
