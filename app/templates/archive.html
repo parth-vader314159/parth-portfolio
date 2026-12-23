@@ -34,7 +34,7 @@
        data-total="{{ page_data.total }}"
        data-category="{{ active_category.value if active_category else '' }}">
     {% for photo in page_data.items %}
-      {{ tile(photo, eager=(loop.index <= 4)) }}
+      {{ tile(photo, across=page_data["items"]|length, eager=(loop.index <= 4)) }}
     {% else %}
       <div class="u-card" style="grid-column:1/-1;padding:clamp(22px,3vw,32px)">
         <h2 style="font:600 clamp(19px,2.3vw,24px)/1.14 var(--font-body);letter-spacing:-.018em;margin:0">Nothing here yet</h2>

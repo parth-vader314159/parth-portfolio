@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -96,6 +97,28 @@ app.include_router(auth.router)
 app.include_router(admin.router)
 
 
+# Public pages are the same for everyone, so the CDN may answer for the app:
+# from its copy at once, refreshing it in the background when it is over a
+# minute old. Browsers are still told to ask each time. The cost is that an
+# edit in /admin can take a minute, and one visit, to appear.
+EDGE_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+_EDGE_PAGES = re.compile(
+    r"/|/(archive|series|about|contact)|/(series|photo)/[^/]+"
+    r"|/api/(photos|series)(/[^/]+)?|/api/(categories|stats)"
+)
+
+
+def _edge_may_keep(request: Request, response: Response) -> bool:
+    return (
+        request.method in ("GET", "HEAD")
+        and response.status_code == 200
+        and _EDGE_PAGES.fullmatch(request.url.path) is not None
+        # The thank-you page carries the sender's address in its query.
+        and not (request.url.path == "/contact" and request.url.query)
+        and "set-cookie" not in response.headers
+    )
+
+
 # Photographs held off the app come from another origin, which the browser will
 # refuse to draw unless the policy names it.
 _IMG_SOURCES = ("'self'", "data:", "blob:", settings.media_source)
@@ -128,6 +151,8 @@ async def security_headers(request: Request, call_next):
         "frame-ancestors 'self'; "
         "base-uri 'self'",
     )
+    if _edge_may_keep(request, response):
+        response.headers.setdefault("Cache-Control", EDGE_CACHE)
     if settings.is_production:
         response.headers.setdefault(
             "Strict-Transport-Security", "max-age=31536000; includeSubDomains"

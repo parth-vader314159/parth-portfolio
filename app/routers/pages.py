@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.db import get_db
@@ -58,6 +58,7 @@ def home(request: Request, db: Session = Depends(get_db)):
             solo=gallery.to_photo_out(solo) if solo else None,
             solo_index=(solo.position + 1) if solo else 1,
             series_list=rows,
+            flight=gallery.flight(rows),
             latest_series=gallery.to_series_out(latest) if latest else None,
             subjects=[c.label for c in Category if counts.get(c.value)],
             stats=gallery.site_stats(db),
@@ -175,7 +176,7 @@ def photo_detail(slug: str, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Photograph not found")
 
     related = db.scalars(
-        select(Photo)
+        select(Photo).options(joinedload(Photo.series))
         .where(
             Photo.is_published.is_(True),
             Photo.category == photo.category,

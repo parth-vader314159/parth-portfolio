@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import settings
 from app.models import Category, Inquiry, InquiryStatus, Photo, Series
@@ -84,7 +84,7 @@ def list_photos(
 
     total = db.scalar(select(func.count()).select_from(Photo).where(*filters)) or 0
     rows = db.scalars(
-        select(Photo)
+        select(Photo).options(joinedload(Photo.series))
         .where(*filters)
         .order_by(Photo.position.asc(), Photo.id.desc())
         .offset(offset)
@@ -101,13 +101,15 @@ def list_photos(
 
 
 def get_photo_by_slug(db: Session, slug: str) -> Photo | None:
-    return db.scalar(select(Photo).where(Photo.slug == slug))
+    return db.scalar(
+        select(Photo).options(joinedload(Photo.series)).where(Photo.slug == slug)
+    )
 
 
 def featured_photos(db: Session, limit: int = 3) -> list[Photo]:
     """The work index on the home page: featured first, newest otherwise."""
     rows = db.scalars(
-        select(Photo)
+        select(Photo).options(joinedload(Photo.series))
         .where(Photo.is_published.is_(True), Photo.is_featured.is_(True))
         .order_by(Photo.position.asc(), Photo.id.desc())
         .limit(limit)
@@ -115,7 +117,7 @@ def featured_photos(db: Session, limit: int = 3) -> list[Photo]:
     if len(rows) < limit:
         seen = {p.id for p in rows}
         filler = db.scalars(
-            select(Photo)
+            select(Photo).options(joinedload(Photo.series))
             .where(Photo.is_published.is_(True))
             .order_by(Photo.position.asc(), Photo.id.desc())
             .limit(limit * 3)
@@ -132,7 +134,7 @@ def featured_photos(db: Session, limit: int = 3) -> list[Photo]:
 def hero_photo(db: Session) -> Photo | None:
     """The opening frame — the first featured photograph, else the newest."""
     return db.scalar(
-        select(Photo)
+        select(Photo).options(joinedload(Photo.series))
         .where(Photo.is_published.is_(True))
         .order_by(Photo.is_featured.desc(), Photo.position.asc(), Photo.id.desc())
         .limit(1)
@@ -142,7 +144,7 @@ def hero_photo(db: Session) -> Photo | None:
 def recent_photos(db: Session, limit: int = 5) -> list[Photo]:
     return list(
         db.scalars(
-            select(Photo)
+            select(Photo).options(joinedload(Photo.series))
             .where(Photo.is_published.is_(True))
             .order_by(Photo.id.desc())
             .limit(limit)
@@ -222,3 +224,22 @@ def menu_extras(db: Session) -> dict:
         },
         "menu_photo": to_photo_out(latest[0]) if latest else None,
     }
+
+
+def flight(albums: list[SeriesOut], limit: int = 14) -> list[SeriesOut]:
+    """The albums the home page flies through, one genre after another.
+
+    Dealt round the categories rather than taken in order, so consecutive
+    frames differ; a genre that runs out simply stops being dealt.
+    """
+    hands: dict[Category, list[SeriesOut]] = {}
+    for item in albums:
+        if item.thumbs:
+            hands.setdefault(item.category, []).append(item)
+    deck: list[SeriesOut] = []
+    while hands and len(deck) < limit:
+        for category in list(hands):
+            deck.append(hands[category].pop(0))
+            if not hands[category]:
+                del hands[category]
+    return deck[:limit]

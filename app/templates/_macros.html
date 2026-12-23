@@ -2,12 +2,16 @@
 
 {# An album cover on the Gallery's "Essential albums" screen. A real link, so
    it works without script and can be opened in a new tab. #}
-{% macro album(s, sizes="(max-width:560px) 50vw, 25vw") -%}
+{% macro album(s) -%}
 <a class="u-alb" href="{{ url_for('series_detail', slug=s.slug) }}">
   <span class="u-alb-cover" style="aspect-ratio:4/4.6;border-radius:clamp(14px,1.8vw,21px)">
     {%- set cover = s.thumbs[0] if s.thumbs else none -%}
     {%- if cover -%}
-    <img src="{{ cover.src }}" srcset="{{ cover.srcset }}" sizes="{{ sizes }}"
+    {#- Covers crop to fill a 4:4.6 tile, so a wide frame is drawn wider than
+        the tile it sits in. Ask for what is drawn, not for a share of the
+        window: at 25vw a large screen fetched several times what it showed. -#}
+    {%- set k = [1, 1.15 * cover.width / cover.height]|max if cover.height else 1 -%}
+    <img src="{{ cover.src }}" srcset="{{ cover.srcset }}" sizes="(max-width:680px) {{ (32 * k)|round|int }}vw, {{ (235 * k)|round|int }}px"
          width="{{ cover.width }}" height="{{ cover.height }}" alt=""
          loading="lazy" decoding="async"
          style="background:{{ cover.placeholder_color }}">
@@ -26,8 +30,11 @@
 
 {# A square picture tile in an album or the archive. Keeps the lightbox
    data-* contract of plate(), so one viewer serves both. #}
-{% macro tile(photo, sizes="(max-width:560px) 50vw, 20vw", eager=false) -%}
+{% macro tile(photo, across=12, eager=false) -%}
   {%- if photo -%}
+  {#- `across` is how many share the row: a short row stretches to fill it. -#}
+  {%- set k = [1, photo.width / photo.height]|max if photo.height else 1 -%}
+  {%- set n = [across, 1]|max -%}
   <a class="u-thumb" href="{{ url_for('photo_detail', slug=photo.slug) }}"
      data-lightbox
      data-slug="{{ photo.slug }}"
@@ -40,7 +47,7 @@
      data-series="{{ photo.series_title or '' }}"
      style="background:{{ photo.placeholder_color }}"
      aria-label="Open “{{ photo.title }}”">
-    <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="{{ sizes }}"
+    <img src="{{ photo.src }}" srcset="{{ photo.srcset }}" sizes="(max-width:560px) {{ (k * 100 / [n, 3]|min)|round|int }}vw, max({{ (190 * k)|round|int }}px, {{ (k * 100 / n)|round|int }}vw)"
          width="{{ photo.width }}" height="{{ photo.height }}"
          alt="{{ photo.caption or photo.title }}"
          loading="{{ 'eager' if eager else 'lazy' }}" decoding="async"

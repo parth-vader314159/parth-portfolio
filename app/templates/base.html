@@ -15,7 +15,8 @@
 {% block og_image %}{% endblock %}
 
 <link rel="preload" href="{{ asset('fonts/zodiak-400.woff2') }}" as="font" type="font/woff2" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+{% if site.media_source %}<link rel="preconnect" href="{{ site.media_source }}">
+{% endif %}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/ds.css') }}">

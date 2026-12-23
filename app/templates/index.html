@@ -132,7 +132,7 @@
   {% if recent %}
   <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin:26px 0 10px">Recent pictures</span>
   <div class="u-shots">
-    {% for photo in recent %}{{ tile(photo) }}{% endfor %}
+    {% for photo in recent %}{{ tile(photo, across=recent|length) }}{% endfor %}
   </div>
   {% endif %}
 

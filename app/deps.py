@@ -80,6 +80,8 @@ class SiteContext:
         self.contact_studio = settings.contact_studio
         self.bookings_open = settings.bookings_open
         self.shot_on = settings.shot_on
+        # Where the photographs live, so the page can open that connection early.
+        self.media_source = settings.media_source
 
 
 site_context = SiteContext()

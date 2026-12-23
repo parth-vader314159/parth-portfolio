@@ -59,7 +59,7 @@
 
   {% if strip %}
   <div class="u-shots" style="margin-top:14px">
-    {% for photo in strip %}{{ tile(photo, sizes="(max-width:560px) 50vw, 20vw") }}{% endfor %}
+    {% for photo in strip %}{{ tile(photo, across=strip|length) }}{% endfor %}
   </div>
   {% endif %}
 </div>

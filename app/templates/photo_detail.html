@@ -50,7 +50,7 @@
   {% if related %}
   <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin-bottom:10px">More {{ photo.category.label|lower }}</span>
   <div class="u-shots">
-    {% for other in related %}{{ tile(other) }}{% endfor %}
+    {% for other in related %}{{ tile(other, across=related|length) }}{% endfor %}
   </div>
   {% endif %}
 </div>
