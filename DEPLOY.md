@@ -100,8 +100,10 @@ the database URL, the Cloudinary secret and the session key.
 Your local `.env` points `DATABASE_URL` at the **live** Neon database and sets
 the live Cloudinary account. So `make dev` on your machine shows, and edits,
 the real site's data — deleting a photo locally deletes it from the live site.
-To experiment safely, point `DATABASE_URL` at a local SQLite file
-(`sqlite:///./portfolio.db`) and clear the `CLOUDINARY_*` variables first.
+To experiment safely, run `make sandbox`: the same site on port 8002, with a
+private copy of the data and no key to the photo store or the mailbox.
+
+`make backup` saves the live database to `backups/`.
 
 ## If something goes wrong
 

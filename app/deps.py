@@ -13,6 +13,7 @@ from app.config import BASE_DIR, settings
 from app.db import get_db
 from app.models import AdminUser
 from app.security import COOKIE_NAME, decode_access_token, session_matches
+from app.services import images
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -39,11 +40,12 @@ def asset(path: str) -> str:
     change again, and a visitor holding an immutable copy would keep yesterday's
     stylesheet for the full year it was promised. Hashing the content means the
     URL changes exactly when the file does, on any host, with no clock involved.
-    Read once per file per process and kept.
+    Read once per file per process and kept; except on your own machine, where
+    an edited stylesheet should show on the next reload.
     """
     url = f"/static/{path}"
     stamp = _STAMPS.get(path)
-    if stamp is None:
+    if stamp is None or not settings.is_production:
         try:
             raw = (BASE_DIR / "static" / path).read_bytes()
         except OSError:
@@ -53,6 +55,8 @@ def asset(path: str) -> str:
 
 
 templates.env.globals["asset"] = asset
+# The smallest copy of a photograph, wherever photographs are kept.
+templates.env.filters["thumb"] = lambda photo: images.src_for(photo.filename, photo.width, 320)
 
 
 def absolute_url(path: str) -> str:

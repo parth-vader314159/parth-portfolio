@@ -30,3 +30,6 @@ vercel-env.txt
 
 # Snapshots of the live catalogue
 backups/
+
+# Kept on this computer only
+docs/website-guide.pdf

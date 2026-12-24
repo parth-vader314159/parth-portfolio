@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 164 tests |
+| Tests | pytest + httpx | 167 tests |
 
 ---
 

@@ -104,7 +104,7 @@
     <details class="admin-row">
       <summary>
         <span class="admin-thumb" style="background:{{ p.placeholder_color }}">
-          <img src="/media/derived/{{ p.filename }}-320.webp" alt="" loading="lazy" decoding="async">
+          <img src="{{ p|thumb }}" alt="" loading="lazy" decoding="async">
         </span>
         <span class="admin-row-main">
           <b>{{ p.title }}</b>

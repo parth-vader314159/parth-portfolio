@@ -55,7 +55,7 @@
       <summary>
         <span class="admin-thumb">
           {% if s.cover %}
-            <img src="/media/derived/{{ s.cover.filename }}-320.webp" alt="" loading="lazy" decoding="async">
+            <img src="{{ s.cover|thumb }}" alt="" loading="lazy" decoding="async">
           {% endif %}
         </span>
         <span class="admin-row-main">
