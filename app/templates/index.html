@@ -26,7 +26,7 @@
      lock   the lock screen — real clock, real battery
      unlock it lifts away
      home   the home screen
-     open   the Gallery icon expands, and the page below takes over
+     open   the Gallery icon expands, straight into the flight below
 
    The screen is the viewport, so it is landscape on a laptop and portrait on
    a phone, like the device itself. None of it is navigation: the tab bar and
@@ -70,22 +70,9 @@
       <span class="scr-glass" id="scr-glass"></span>
     </div>
 
-    {# The Gallery opening out of its icon. What grows out of the icon is the
-       app's own first screen, so the expansion reads as One UI's rather than
-       as a hole; it fades out again as the real page below takes the window. #}
-    <div class="dev-open" id="dev-open" aria-hidden="true">
-      <div class="dev-open-in" id="dev-open-in">
-        <div class="u-sec">
-          <h2>Essential albums</h2>
-          <span class="u-more">View all</span>
-        </div>
-        <div class="u-body">
-          <div class="u-albums">
-            {% for m in main_albums %}{{ album(m, main=true) }}{% endfor %}
-          </div>
-        </div>
-      </div>
-    </div>
+    {# The Gallery opening out of its icon: an empty room, the same one the
+       albums fly through next, so one runs straight into the other. #}
+    <div class="dev-open" id="dev-open" aria-hidden="true"></div>
   </div>
 
   {# The scroll track. Its height is what the sequence is scrubbed against:
@@ -98,7 +85,7 @@
     <div data-act="lock"   style="--h:150"></div>
     <div data-act="unlock" style="--h:150"></div>
     <div data-act="home"   style="--h:140"></div>
-    <div data-act="open"   style="--h:320"></div>
+    <div data-act="open"   style="--h:140"></div>
   </div>
 </div>
 

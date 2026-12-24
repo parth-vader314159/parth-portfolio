@@ -854,17 +854,11 @@ body[data-page="index"] .u-chrome { opacity: 0; }
    rather than where an untransformed layout would have put it. */
 .dev-open {
   position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 4;
-  background: var(--u-bg);
+  /* As .fly-stage, which it gives way to. */
+  background: radial-gradient(90% 70% at 50% 46%, #17171b 0%, var(--u-bg) 72%);
   clip-path: inset(50% 50% 50% 50% round 22px);
   overflow: hidden;
 }
-/* The app's first screen, held still inside the growing frame the way One UI
-   holds it — the window opens onto the content, the content does not scale. */
-.dev-open-in {
-  position: absolute; inset: 0; opacity: 0;
-  padding-top: clamp(40px, 7vh, 76px);
-}
-
 /* The canvas caps the hero at 40vw so it clears the phone in the middle of
    the frame. On a narrow screen there is no room beside it. */
 @media (max-width: 760px) {
@@ -881,10 +875,13 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .fly { display: none; }
 .fly.is-on {
   display: block; position: relative; z-index: 1;
-  margin-top: -100vh; margin-top: -100svh;
-  height: calc(100vh + var(--n) * 110vh);
+  /* In place behind the Gallery before the Gallery starts to clear (68% of
+     the way through its act, in site.js), so the room never slides in. */
+  --under: 46vh;
+  margin-top: calc(-100vh - var(--under)); margin-top: calc(-100svh - var(--under));
+  height: calc(100vh + var(--under) + var(--n) * 110vh);
 }
-@media (max-width: 760px) { .fly.is-on { height: calc(100vh + var(--n) * 80vh); } }
+@media (max-width: 760px) { .fly.is-on { --under: 33vh; height: calc(100vh + var(--under) + var(--n) * 80vh); } }
 /* A breath between the last album flown past and the page that lists them. */
 .fly.is-on + #albums { margin-top: clamp(48px, 12vh, 120px); }
 .fly-stage {

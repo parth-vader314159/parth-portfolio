@@ -49,3 +49,8 @@ def test_about_me_shows_one_picture_from_each_main_album(client, db):
 
 def test_about_me_with_nothing_uploaded(client):
     assert client.get("/about").status_code == 200
+
+
+def test_the_gallery_opens_straight_into_the_flight(client, content):
+    page = client.get("/").text
+    assert page.count("Essential albums") == 1  # the page's own list, and no copy inside the phone

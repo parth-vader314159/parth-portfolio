@@ -1712,7 +1712,6 @@
     var sticky = $(".dev-sticky", scroll);
     var canvas = $("#stage");
     var icon = $("#d-gallery");
-    var openIn = $("#dev-open-in");
     var acts = $$("[data-act]", scroll);
     if (!hero || !screen || !lock || !open || !sticky || !acts.length) return;
 
@@ -1866,10 +1865,9 @@
       var zoom = localFor("zoom", p);
       var unlock = localFor("unlock", p);
       var opening = localFor("open", p);
-      /* The last act is four things in turn, never two at once: the icon
-         opens, the Gallery is there to be looked at, the page's own bars
-         arrive, and only then does the window pass to the albums. */
-      var grow = clamp01(opening / 0.42);
+      /* The last act: the icon opens to fill the window, and then the window
+         passes to the albums while the page's own bars arrive. */
+      var grow = clamp01(opening / 0.8);
 
       /* float -> zoom: the hero clears out as the phone squares up. It sits
          in front of the phone, so once it has gone it is taken out of the
@@ -1959,7 +1957,6 @@
       put(lock, "opacity", String(1 - clamp01((unlock - 0.5) / 0.5)));
 
       /* open: the Gallery icon's rounded square grows into the app. */
-      if (openIn) put(openIn, "opacity", String(clamp01((grow - 0.35) / 0.45)));
       if (opening > 0 && icon) {
         /* The phone has stopped by now, so where the icon is only has to be
            asked once per opening. */
@@ -1978,12 +1975,12 @@
       }
 
       /* The last stretch hands the window to the real page underneath. */
-      var gone = 1 - clamp01((opening - 0.86) / 0.14);
+      var gone = 1 - clamp01((opening - 0.68) / 0.24);
       put(sticky, "opacity", String(gone));
       // The flight is waiting underneath, and it is there to be clicked.
       put(sticky, "pointerEvents", gone < 0.5 ? "none" : "");
 
-      var shown = clamp01((opening - 0.62) / 0.14);
+      var shown = clamp01((opening - 0.76) / 0.24);
       if (tabbar) {
         put(tabbar, "opacity", String(shown));
         put(tabbar, "visibility", shown > 0 ? "visible" : "hidden");
@@ -2059,7 +2056,8 @@
       var i = Math.min(cards.length - 1, Math.floor(leg));
       var t = Math.min(1, (leg - i) / (1 - HOLD));
       t = t * t * (3 - 2 * t);
-      return i === 0 ? FOG * t : FOG + GAP * (i - 1 + t);
+      // The first is already on its way when the Gallery opens onto it.
+      return i === 0 ? FOG * (0.2 + 0.8 * t) : FOG + GAP * (i - 1 + t);
     }
 
     function lay() {
