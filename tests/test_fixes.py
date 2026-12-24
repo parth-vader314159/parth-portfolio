@@ -44,8 +44,8 @@ def test_absolute_url_prefixes_a_local_media_path():
 
 @pytest.mark.parametrize("builder", ["home", "photo", "series"])
 def test_og_image_is_one_well_formed_url(client, db, builder):
-    series = add_series(db, "Harbour Light", Category.street, 2025)
-    photo = add_photo(db, "Jetty", Category.street, series.id, is_featured=True)
+    series = add_series(db, "Harbour Light", Category.architecture, 2025)
+    photo = add_photo(db, "Jetty", Category.architecture, series.id, is_featured=True)
 
     if builder == "home":
         body = client.get("/").text
@@ -68,10 +68,10 @@ def test_og_image_is_one_well_formed_url(client, db, builder):
 
 
 def test_series_chips_show_album_titles(client, db):
-    a = add_series(db, "Monsoon", Category.street, 2025, position=1)
-    b = add_series(db, "Dry Season", Category.street, 2026, position=2)
-    add_photo(db, "Puddle", Category.street, a.id)
-    add_photo(db, "Dust", Category.street, b.id)
+    a = add_series(db, "Monsoon", Category.architecture, 2025, position=1)
+    b = add_series(db, "Dry Season", Category.architecture, 2026, position=2)
+    add_photo(db, "Puddle", Category.architecture, a.id)
+    add_photo(db, "Dust", Category.architecture, b.id)
 
     body = client.get(f"/series/{a.slug}").text
     row = re.search(r'class="u-chiprow".*?</div>', body, re.S)
@@ -137,8 +137,8 @@ def test_delete_survives_a_storage_failure(auth_client, db, monkeypatch):
     """A photo delete must still succeed if Cloudinary cannot be reached."""
     from app.routers import admin as admin_router
 
-    series = add_series(db, "Tideline", Category.street, 2025)
-    photo = add_photo(db, "Groyne", Category.street, series.id)
+    series = add_series(db, "Tideline", Category.architecture, 2025)
+    photo = add_photo(db, "Groyne", Category.architecture, series.id)
 
     def boom(_filename):
         raise RuntimeError("cloudinary unreachable")

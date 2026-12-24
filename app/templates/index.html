@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import album, tile with context %}
-{% block title %}{{ site.name }} · automobile, wildlife, street, abstract{% endblock %}
+{% block title %}{{ site.name }} · automobile, architecture, nature, portrait, concert{% endblock %}
 {% block og_image %}{% if hero %}<meta property="og:image" content="{{ hero.full | absolute_url }}">{% endif %}{% endblock %}
 
 {# The opening sequence needs three.js and the phone, and without these it
@@ -83,7 +83,7 @@
         </div>
         <div class="u-body">
           <div class="u-albums">
-            {% for s in series_list[:3] %}{{ album(s) }}{% endfor %}
+            {% for m in main_albums[:3] %}{{ album(m, main=true) }}{% endfor %}
           </div>
         </div>
       </div>
@@ -104,7 +104,7 @@
 {# ── The flight ──────────────────────────────────────────────────────────
    Out of the phone and through the albums. Script switches it on; without it,
    or with motion reduced, it is not there at all. Every album in it is also
-   in the grid directly below, so it is hidden from assistive tech and the tab
+   inside one of the main albums directly below, so it is hidden from assistive tech and the tab
    order rather than read out twice. #}
 {% if flight|length >= 3 %}
 <div class="fly" id="flight" style="--n:{{ flight|length }}">
@@ -140,9 +140,9 @@
 </div>
 
 <div class="u-body">
-  {% if series_list %}
+  {% if main_albums %}
   <div class="u-albums">
-    {% for s in series_list %}{{ album(s) }}{% endfor %}
+    {% for m in main_albums %}{{ album(m, main=true) }}{% endfor %}
   </div>
   {% endif %}
 

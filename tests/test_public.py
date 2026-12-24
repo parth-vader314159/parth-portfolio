@@ -73,7 +73,7 @@ def test_unpublished_photo_is_not_public(client, content):
 
 
 def test_unpublished_series_is_not_public(client, db):
-    hidden = add_series(db, "Hidden Work", Category.abstract, is_published=False)
+    hidden = add_series(db, "Hidden Work", Category.concert, is_published=False)
     assert client.get(f"/series/{hidden.slug}").status_code == 404
 
 
@@ -108,7 +108,7 @@ def test_security_headers_present(client):
 
 def test_api_photos_pagination(client, db):
     for i in range(8):
-        add_photo(db, f"Frame {i}", Category.street, position=i)
+        add_photo(db, f"Frame {i}", Category.architecture, position=i)
 
     first = client.get("/api/photos?limit=5").json()
     assert first["total"] == 8
@@ -136,7 +136,7 @@ def test_api_photo_includes_srcset_and_full(client, content):
 
 
 def test_api_search(client, db):
-    add_photo(db, "Adalat Bazaar", Category.street, location="Patiala")
+    add_photo(db, "Adalat Bazaar", Category.architecture, location="Patiala")
     add_photo(db, "Pit Wall", Category.automobile, location="Delhi")
     assert client.get("/api/photos?q=adalat").json()["total"] == 1
     assert client.get("/api/photos?q=delhi").json()["total"] == 1
@@ -152,8 +152,8 @@ def test_api_categories_counts(client, content):
     payload = client.get("/api/categories").json()
     counts = {c["value"]: c["count"] for c in payload["categories"]}
     assert counts["automobile"] == 2
-    assert counts["wildlife"] == 1
-    assert counts["street"] == 0  # the only street frame is a draft
+    assert counts["nature"] == 1
+    assert counts["architecture"] == 0  # the only architecture frame is a draft
     assert payload["all"] == 3
 
 

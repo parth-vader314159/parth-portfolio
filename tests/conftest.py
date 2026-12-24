@@ -134,12 +134,12 @@ def add_series(db, title: str, category: Category, year: int = 2025, **kwargs) -
 def content(db):
     """A small but representative set of published content."""
     auto = add_series(db, "Speed Demons", Category.automobile, 2026, position=1)
-    wild = add_series(db, "Before the Rains", Category.wildlife, 2025, position=2)
+    wild = add_series(db, "Before the Rains", Category.nature, 2025, position=2)
 
     photos = [
         add_photo(db, "Apex", Category.automobile, auto.id, position=1, is_featured=True),
         add_photo(db, "Pit Wall", Category.automobile, auto.id, position=2),
-        add_photo(db, "Wingbeat", Category.wildlife, wild.id, position=3),
-        add_photo(db, "Draft Frame", Category.street, None, position=4, is_published=False),
+        add_photo(db, "Wingbeat", Category.nature, wild.id, position=3),
+        add_photo(db, "Draft Frame", Category.architecture, None, position=4, is_published=False),
     ]
     return {"auto": auto, "wild": wild, "photos": photos}

@@ -6,13 +6,13 @@ become the albums, and the camera's own metadata fills in the exposure and
 the date, which is information that was in the file all along.
 
     photos/
-      Automobile/                 <- a category: one of the site's own
+      Automobile/                 <- one of the five main albums
         Speed Demons/             <- an album, created if it does not exist
           IMG_1847.jpg
           IMG_1852.jpg
         loose-frame.jpg           <- no album, still in Automobile
-      Street/
-        Adalat Bazaar, 6am/
+      Architecture/
+        Old City/
           ...
 
     python -m scripts.import_photos photos --dry-run   # see the plan
@@ -124,7 +124,7 @@ def collect(root: Path) -> list[Candidate]:
         key = cat_dir.name.strip().lower()
         if key not in valid:
             print(
-                f"  skipping {cat_dir.name}/ — not a category "
+                f"  skipping {cat_dir.name}/ — not a main album "
                 f"({', '.join(sorted(valid))})",
                 file=sys.stderr,
             )

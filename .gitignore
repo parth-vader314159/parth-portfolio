@@ -27,3 +27,6 @@ dist/
 public/
 .env.backup-*
 vercel-env.txt
+
+# Snapshots of the live catalogue
+backups/

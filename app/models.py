@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -30,50 +31,53 @@ def _utcnow() -> datetime:
 
 
 class Category(str, enum.Enum):
-    """The bodies of work: the four in the design, and those added since.
+    """The five main albums. Every other album sits inside one of them.
 
-    Stored as text rather than a database enum (`native_enum=False`), so a
-    genre can be added here without a migration and without an ALTER TYPE on
-    a live Postgres.
+    The order here is the order they are shown in. Stored as text rather than
+    a database enum, so one can be added without an ALTER TYPE on a live
+    Postgres.
     """
 
     automobile = "automobile"
-    wildlife = "wildlife"
-    street = "street"
-    abstract = "abstract"
+    architecture = "architecture"
+    nature = "nature"
     portrait = "portrait"
     concert = "concert"
-    architecture = "architecture"
 
     @property
     def label(self) -> str:
-        return _CATEGORY_LABELS[self]
+        return self.value.capitalize()
 
     @property
     def short_label(self) -> str:
         """Abbreviated form used by the mobile filter bar in artboard 2g."""
-        return _CATEGORY_SHORT[self]
+        return {"automobile": "Auto", "architecture": "Arch"}.get(self.value, self.label)
+
+    @classmethod
+    def find(cls, value: str) -> Category | None:
+        """The main album by name, including the names it used to go by."""
+        try:
+            return cls(FORMER_CATEGORIES.get(value, value))
+        except ValueError:
+            return None
 
 
-_CATEGORY_LABELS = {
-    Category.automobile: "Automobile",
-    Category.wildlife: "Wildlife",
-    Category.street: "Street",
-    Category.abstract: "Abstract",
-    Category.portrait: "Portrait",
-    Category.concert: "Concert",
-    Category.architecture: "Architecture",
-}
+# Where the genres that were folded away went. Keeps old links working, and
+# lets this code read rows the data migration has not reached yet.
+FORMER_CATEGORIES = {"wildlife": "nature", "abstract": "nature", "street": "architecture"}
 
-_CATEGORY_SHORT = {
-    Category.automobile: "Auto",
-    Category.wildlife: "Wild",
-    Category.street: "Street",
-    Category.abstract: "Abs",
-    Category.portrait: "Portrait",
-    Category.concert: "Concert",
-    Category.architecture: "Arch",
-}
+
+class CategoryColumn(TypeDecorator):
+    """A Category kept as text, reading former names as their successors."""
+
+    impl = String(20)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else Category(value).value
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else Category(FORMER_CATEGORIES.get(value, value))
 
 
 class ShootType(str, enum.Enum):
@@ -102,9 +106,7 @@ class Series(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(200))
-    category: Mapped[Category] = mapped_column(
-        Enum(Category, native_enum=False, length=20), index=True
-    )
+    category: Mapped[Category] = mapped_column(CategoryColumn, index=True)
     year: Mapped[int] = mapped_column(Integer, index=True)
     # The one-line note under the series heading in artboard 2d.
     summary: Mapped[str | None] = mapped_column(Text, default=None)
@@ -146,9 +148,7 @@ class Photo(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(140), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(200))
-    category: Mapped[Category] = mapped_column(
-        Enum(Category, native_enum=False, length=20), index=True
-    )
+    category: Mapped[Category] = mapped_column(CategoryColumn, index=True)
     series_id: Mapped[int | None] = mapped_column(
         ForeignKey("series.id", ondelete="SET NULL"), default=None, index=True
     )

@@ -185,9 +185,29 @@ def category_counts(db: Session) -> dict[str, int]:
     counts = {c.value: 0 for c in Category}
     for category, count in rows:
         key = category.value if isinstance(category, Category) else str(category)
-        counts[key] = count
+        counts[key] += count
     counts["all"] = sum(counts[c.value] for c in Category)
     return counts
+
+
+def main_albums(albums: list[SeriesOut]) -> list[dict]:
+    """The five main albums, each holding the albums filed under it.
+
+    Shaped like an album so the same cover draws both. The cover is the one
+    its first album wears; a main album with nothing in it is left out.
+    """
+    mains = []
+    for category in Category:
+        inside = [a for a in albums if a.category == category and a.photo_count]
+        if inside:
+            mains.append({
+                "slug": category.value,
+                "title": category.label,
+                "albums": inside,
+                "photo_count": sum(a.photo_count for a in inside),
+                "thumbs": inside[0].thumbs,
+            })
+    return mains
 
 
 def site_stats(db: Session) -> SiteStats:

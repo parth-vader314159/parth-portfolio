@@ -19,7 +19,7 @@
              placeholder="Adalat Bazaar, 6am">
     </div>
     <div class="field">
-      <label for="category">Category</label>
+      <label for="category">Main album</label>
       <select class="input" id="category" name="category" required>
         {% for c in categories %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
       </select>
@@ -78,7 +78,7 @@
           <input class="input" id="s-title-{{ s.id }}" name="title" type="text" value="{{ s.title }}" required maxlength="200">
         </div>
         <div class="field">
-          <label for="s-category-{{ s.id }}">Category</label>
+          <label for="s-category-{{ s.id }}">Main album</label>
           <select class="input" id="s-category-{{ s.id }}" name="category" required>
             {% for c in categories %}
             <option value="{{ c.value }}" {% if s.category == c %}selected{% endif %}>{{ c.label }}</option>

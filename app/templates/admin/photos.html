@@ -29,7 +29,7 @@
     </div>
 
     <div class="field">
-      <label for="category">Category</label>
+      <label for="category">Main album</label>
       <select class="input" id="category" name="category" required>
         {% for c in categories %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
       </select>
@@ -81,7 +81,7 @@
              placeholder="Title, caption or location">
     </div>
     <div class="field">
-      <label for="filter-category">Category</label>
+      <label for="filter-category">Main album</label>
       <select class="input" id="filter-category" name="category">
         <option value="">All</option>
         {% for c in categories %}
@@ -129,7 +129,7 @@
           <input class="input" id="title-{{ p.id }}" name="title" type="text" value="{{ p.title }}" required maxlength="200">
         </div>
         <div class="field">
-          <label for="category-{{ p.id }}">Category</label>
+          <label for="category-{{ p.id }}">Main album</label>
           <select class="input" id="category-{{ p.id }}" name="category" required>
             {% for c in categories %}
             <option value="{{ c.value }}" {% if p.category == c %}selected{% endif %}>{{ c.label }}</option>

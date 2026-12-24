@@ -172,7 +172,7 @@ async def photo_create(
     try:
         cat = Category(category)
     except ValueError:
-        return _redirect("/admin/photos", error="Pick a category.")
+        return _redirect("/admin/photos", error="Pick a main album.")
 
     # Everything that can be refused is settled before any file is stored.
     series = _series_or_none(db, series_id)
@@ -243,7 +243,7 @@ def photo_update(
     try:
         photo.category = Category(category)
     except ValueError:
-        return _redirect("/admin/photos", error="Pick a category.")
+        return _redirect("/admin/photos", error="Pick a main album.")
 
     if title != photo.title:
         photo.title = title
@@ -326,7 +326,7 @@ def series_create(
     try:
         cat = Category(category)
     except ValueError:
-        return _redirect("/admin/series", error="Pick a category.")
+        return _redirect("/admin/series", error="Pick a main album.")
     if not 1900 <= year <= 2200:
         return _redirect("/admin/series", error="That year looks wrong.")
 
@@ -370,7 +370,7 @@ def series_update(
     try:
         series.category = Category(category)
     except ValueError:
-        return _redirect("/admin/series", error="Pick a category.")
+        return _redirect("/admin/series", error="Pick a main album.")
 
     if not 1900 <= year <= 2200:
         db.rollback()

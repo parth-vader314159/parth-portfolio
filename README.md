@@ -1,7 +1,7 @@
 # Parth Sharma Photography
 
 A working portfolio site built from the Claude Design canvas
-*Photography Portfolio v2* — automobile, wildlife, street and abstract work,
+*Photography Portfolio v2* — automobile, architecture, nature, portrait and concert work,
 a filterable archive, series pages, and commission enquiries.
 
 The design is the source of truth. `app/static/css/ds.css` is the design
@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 128 tests |
+| Tests | pytest + httpx | 135 tests |
 
 ---
 

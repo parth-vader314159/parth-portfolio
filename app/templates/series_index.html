@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import album with context %}
 {% block title %}Albums · {{ site.name }}{% endblock %}
-{% block description %}Bodies of work: {{ series_list|map(attribute='title')|join(', ') }}.{% endblock %}
+{% block description %}Bodies of work: {{ main_albums|map(attribute='title')|join(', ') }}.{% endblock %}
 
 {% block content %}
-{# The Gallery's "Essential albums" screen. Albums are Series underneath —
-   the model, the table and the /series URLs are unchanged. #}
+{# The Gallery's "Essential albums" screen. The five main albums; each
+   opens onto the albums inside it, which are Series underneath. #}
 <div class="u-sec">
   <h1>Essential albums</h1>
-  {% if series_list %}<a class="u-more" href="{{ url_for('archive') }}">View all</a>{% endif %}
+  {% if main_albums %}<a class="u-more" href="{{ url_for('archive') }}">View all</a>{% endif %}
 </div>
 
 <div class="u-body">
-  {% if series_list %}
+  {% if main_albums %}
   <div class="u-albums">
-    {% for s in series_list %}{{ album(s) }}{% endfor %}
+    {% for m in main_albums %}{{ album(m, main=true) }}{% endfor %}
   </div>
 
   <div class="u-card" style="margin-top:26px;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:18px">

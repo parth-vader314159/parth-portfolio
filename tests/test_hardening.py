@@ -24,7 +24,7 @@ def _stored() -> set[str]:
 def _upload(client, **data):
     return client.post(
         "/admin/photos",
-        data={"title": "Pier", "category": "street", **data},
+        data={"title": "Pier", "category": "architecture", **data},
         files={"upload": ("a.jpg", make_image_bytes(), "image/jpeg")},
         follow_redirects=False,
     )

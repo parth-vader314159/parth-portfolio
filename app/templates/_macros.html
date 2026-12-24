@@ -1,9 +1,10 @@
 {# ── One UI (v5) ────────────────────────────────────────────────────────── #}
 
 {# An album cover on the Gallery's "Essential albums" screen. A real link, so
-   it works without script and can be opened in a new tab. #}
-{% macro album(s) -%}
-<a class="u-alb" href="{{ url_for('series_detail', slug=s.slug) }}">
+   it works without script and can be opened in a new tab. `main` draws one of
+   the five main albums, which opens onto the albums inside it. #}
+{% macro album(s, main=false) -%}
+<a class="u-alb" href="{{ url_for('main_album', name=s.slug) if main else url_for('series_detail', slug=s.slug) }}">
   <span class="u-alb-cover" style="aspect-ratio:4/4.6;border-radius:clamp(14px,1.8vw,21px)">
     {%- set cover = s.thumbs[0] if s.thumbs else none -%}
     {%- if cover -%}
@@ -19,7 +20,7 @@
     <span class="u-alb-scrim"></span>
     <span class="u-alb-cap">
       <b>{{ s.title }}</b>
-      <span class="num">{{ s.photo_count }}</span>
+      <span class="num">{% if main %}{{ s.albums|length }} album{{ '' if s.albums|length == 1 else 's' }}{% else %}{{ s.photo_count }}{% endif %}</span>
     </span>
     <span class="u-alb-badge" aria-hidden="true">
       <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:#111"><rect x="2" y="6" width="20" height="13" rx="2.6"></rect><circle cx="12" cy="12.5" r="3.6" fill="#fff"></circle></svg>

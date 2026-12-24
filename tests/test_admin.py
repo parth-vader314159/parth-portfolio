@@ -107,7 +107,7 @@ def test_upload_creates_photo_and_derivatives(auth_client, db):
 def test_upload_rejects_non_image(auth_client, db):
     auth_client.post(
         "/admin/photos",
-        data={"title": "Bad", "category": "street"},
+        data={"title": "Bad", "category": "architecture"},
         files={"upload": ("notes.txt", b"this is not an image", "text/plain")},
         follow_redirects=False,
     )
@@ -117,7 +117,7 @@ def test_upload_rejects_non_image(auth_client, db):
 def test_upload_requires_sign_in(client, db):
     response = client.post(
         "/admin/photos",
-        data={"title": "Sneaky", "category": "street"},
+        data={"title": "Sneaky", "category": "architecture"},
         files={"upload": ("f.jpg", make_image_bytes(), "image/jpeg")},
         follow_redirects=False,
     )
@@ -126,12 +126,12 @@ def test_upload_requires_sign_in(client, db):
 
 
 def test_update_photo_fields(auth_client, db):
-    photo = add_photo(db, "Old Title", Category.street)
+    photo = add_photo(db, "Old Title", Category.architecture)
     auth_client.post(
         f"/admin/photos/{photo.id}",
         data={
             "title": "New Title",
-            "category": "abstract",
+            "category": "concert",
             "caption": "Reworked.",
             "location": "Patiala",
             "position": "7",
@@ -141,7 +141,7 @@ def test_update_photo_fields(auth_client, db):
     db.refresh(photo)
     assert photo.title == "New Title"
     assert photo.slug == "new-title"
-    assert photo.category == Category.abstract
+    assert photo.category == Category.concert
     assert photo.position == 7
     # An unchecked checkbox posts nothing, so the photo is unpublished.
     assert photo.is_published is False
@@ -177,7 +177,7 @@ def test_admin_writes_the_exposure_strap(auth_client, db):
 def test_delete_photo_removes_files(auth_client, db):
     from app.config import settings
 
-    photo = add_photo(db, "Doomed", Category.street)
+    photo = add_photo(db, "Doomed", Category.architecture)
     filename = photo.filename
     assert (settings.media_dir / "derived" / f"{filename}-320.webp").exists()
 
@@ -199,7 +199,7 @@ def test_create_series(auth_client, db):
         "/admin/series",
         data={
             "title": "Adalat Bazaar, 6am",
-            "category": "street",
+            "category": "architecture",
             "year": "2024",
             "summary": "The hour the market belongs to the people who set it up.",
             "is_published": "1",
@@ -213,8 +213,8 @@ def test_create_series(auth_client, db):
 
 
 def test_deleting_series_keeps_its_photographs(auth_client, db):
-    series = add_series(db, "Temporary", Category.wildlife)
-    photo = add_photo(db, "Kept Frame", Category.wildlife, series.id)
+    series = add_series(db, "Temporary", Category.nature)
+    photo = add_photo(db, "Kept Frame", Category.nature, series.id)
 
     auth_client.post(f"/admin/series/{series.id}/delete", follow_redirects=False)
 
@@ -229,7 +229,7 @@ def test_duplicate_titles_get_distinct_slugs(auth_client, db):
     for _ in range(2):
         auth_client.post(
             "/admin/series",
-            data={"title": "Same Name", "category": "street", "year": "2024", "is_published": "1"},
+            data={"title": "Same Name", "category": "architecture", "year": "2024", "is_published": "1"},
             follow_redirects=False,
         )
     slugs = sorted(db.scalars(select(Series.slug).where(Series.title == "Same Name")).all())

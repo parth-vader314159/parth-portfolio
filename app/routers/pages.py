@@ -39,12 +39,7 @@ def home(request: Request, db: Session = Depends(get_db)):
     featured = gallery.featured_photos(db, limit=2)
     solo = featured[1] if len(featured) > 1 else (featured[0] if featured else None)
 
-    rows = []
-    for item in series_list:
-        out = gallery.to_series_out(item)
-        published = [p for p in item.photos if p.is_published]
-        out.thumbs = [gallery.to_photo_out(p) for p in published[:1]]
-        rows.append(out)
+    rows = _album_rows(db)
 
     # "New — <series>, <year>": the most recent body of work.
     latest = max(series_list, key=lambda x: x.year) if series_list else None
@@ -58,7 +53,7 @@ def home(request: Request, db: Session = Depends(get_db)):
             hero=gallery.to_photo_out(hero) if hero else None,
             solo=gallery.to_photo_out(solo) if solo else None,
             solo_index=(solo.position + 1) if solo else 1,
-            series_list=rows,
+            main_albums=gallery.main_albums(rows),
             flight=gallery.flight(rows),
             latest_series=gallery.to_series_out(latest) if latest else None,
             subjects=[c.label for c in Category if counts.get(c.value)],
@@ -81,11 +76,13 @@ def archive(
 ):
     active = None
     if category:
-        try:
-            active = Category(category)
-        except ValueError:
+        active = Category.find(category)
+        if active is None:
             # Unknown filter — show everything rather than a dead end.
             return RedirectResponse(request.url_for("archive"), status_code=302)
+        if active.value != category:
+            target = request.url_for("archive").include_query_params(category=active.value)
+            return RedirectResponse(target, status_code=301)
 
     # A deep-linked "Load more" URL renders every frame up to that offset so
     # the page matches what the reader would have had after clicking.
@@ -108,24 +105,52 @@ def archive(
     )
 
 
+def _album_rows(db: Session) -> list:
+    """Every published album with its cover, ready to be drawn as a tile."""
+    rows = []
+    for item in gallery.list_series(db):
+        out = gallery.to_series_out(item)
+        published = [p for p in item.photos if p.is_published]
+        out.thumbs = [gallery.to_photo_out(p) for p in published[:1]]
+        rows.append(out)
+    return rows
+
+
 @router.get("/series", response_class=HTMLResponse, name="series_index")
 def series_index(request: Request, db: Session = Depends(get_db)):
-    series_list = gallery.list_series(db)
-
-    rows = []
-    for s in series_list:
-        out = gallery.to_series_out(s)
-        published = [p for p in s.photos if p.is_published]
-        out.thumbs = [gallery.to_photo_out(p) for p in published[:3]]
-        rows.append(out)
-
     return templates.TemplateResponse(
         request,
         "series_index.html",
         base_context(
             request,
             "series",
-            series_list=rows,
+            main_albums=gallery.main_albums(_album_rows(db)),
+            **gallery.menu_extras(db),
+        ),
+    )
+
+
+@router.get("/albums/{name}", response_class=HTMLResponse, name="main_album")
+def main_album(name: str, request: Request, db: Session = Depends(get_db)):
+    """One of the five main albums: the albums inside it."""
+    category = Category.find(name)
+    if category is not None and category.value != name:
+        return RedirectResponse(
+            request.url_for("main_album", name=category.value), status_code=301
+        )
+    mains = gallery.main_albums(_album_rows(db))
+    current = next((m for m in mains if category and m["slug"] == category.value), None)
+    if current is None:
+        raise HTTPException(status_code=404, detail="Album not found")
+
+    return templates.TemplateResponse(
+        request,
+        "main_album.html",
+        base_context(
+            request,
+            "series",
+            main=current,
+            main_albums=mains,
             **gallery.menu_extras(db),
         ),
     )
@@ -139,9 +164,9 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
 
     photos = [p for p in series.photos if p.is_published]
 
-    # Position in the contents, and the series that follows it — both drive
-    # the canvas's "Series NN" label and its "Next —" button.
-    published = gallery.list_series(db)
+    # Its neighbours are the albums in the same main album, so "Next album"
+    # and the chip row never wander out of it.
+    published = [x for x in gallery.list_series(db) if x.category == series.category]
     ids = [x.id for x in published]
     index = ids.index(series.id) + 1 if series.id in ids else 1
     following = published[index % len(published)] if len(published) > 1 else None
@@ -345,7 +370,10 @@ def robots():
 def sitemap(request: Request, db: Session = Depends(get_db)):
     base = settings.base_url.rstrip("/")
     urls = [f"{base}/", f"{base}/archive", f"{base}/series", f"{base}/about", f"{base}/contact"]
-    urls += [f"{base}/series/{s.slug}" for s in gallery.list_series(db)]
+    albums = gallery.list_series(db)
+    held = {s.category for s in albums if s.photo_count}
+    urls += [f"{base}/albums/{c.value}" for c in Category if c in held]
+    urls += [f"{base}/series/{s.slug}" for s in albums]
     urls += [
         f"{base}/photo/{slug}"
         for slug in db.scalars(

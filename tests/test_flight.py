@@ -13,11 +13,11 @@ def album(n, category, thumbs=True):
 
 def test_genres_take_turns_and_empty_albums_sit_out():
     albums = [album(i, Category.automobile) for i in range(4)]
-    albums += [album(9, Category.wildlife), album(10, Category.street, thumbs=False)]
+    albums += [album(9, Category.nature), album(10, Category.architecture, thumbs=False)]
     assert [a.id for a in gallery.flight(albums)] == [0, 9, 1, 2, 3]
 
 
 def test_it_is_kept_to_a_length():
-    albums = [album(i, Category.abstract) for i in range(30)]
+    albums = [album(i, Category.concert) for i in range(30)]
     assert len(gallery.flight(albums, limit=14)) == 14
     assert gallery.flight([]) == []

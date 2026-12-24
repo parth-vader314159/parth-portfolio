@@ -41,23 +41,23 @@ SERIES_SEED = [
     },
     {
         "title": "The Greens, The Yellows and everything in between",
-        "category": Category.wildlife,
+        "category": Category.nature,
         "year": 2025,
         "summary": "Long waits in the hide, mostly for nothing, occasionally for this.",
         "frames": 7,
     },
     {
         "title": "Adalat Bazaar, 6am",
-        "category": Category.street,
+        "category": Category.architecture,
         "year": 2024,
         "summary": "The hour the market belongs to the people who set it up.",
         "frames": 7,
     },
     {
-        "title": "Panel & Shadow",
-        "category": Category.abstract,
+        "title": "House Lights",
+        "category": Category.concert,
         "year": 2023,
-        "summary": "Everything recognisable taken out of the frame.",
+        "summary": "The minute the room goes dark and nobody has started yet.",
         "frames": 6,
     },
     {
@@ -75,17 +75,17 @@ FRAME_TITLES = {
         "Apex, Late Braking", "Pit Wall", "Tyre Smoke, Turn 4", "Grid Walk",
         "Cold Start", "Rear Quarter", "Under the Lights", "Parc Fermé",
     ],
-    Category.wildlife: [
+    Category.nature: [
         "Before the Rains", "Sambar, Half Light", "The Waiting Hide", "Wingbeat",
         "Waterhole, 5:40am", "Undergrowth", "Eyes in the Grass",
     ],
-    Category.street: [
+    Category.architecture: [
         "Adalat Bazaar", "Chai, First Round", "Shutters Up", "Cycle Repair",
         "Crossing, Monsoon", "The Flower Seller", "Sunday Queue",
     ],
-    Category.abstract: [
-        "Panel & Shadow", "Fold", "Reflected Stack", "Three Verticals",
-        "Interference", "Negative Space",
+    Category.concert: [
+        "Soundcheck", "First Chord", "From the Wings", "Haze",
+        "Encore", "Load Out",
     ],
     Category.portrait: [
         "Studio, One Light", "Against the Wall", "Hands First",

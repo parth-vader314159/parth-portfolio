@@ -94,6 +94,8 @@ def main() -> int:
     series = series.get("items", series) if isinstance(series, dict) else series
     pages += [f"/series/{s['slug']}" for s in series]
 
+    pages += [f"/albums/{c}" for c in dict.fromkeys(s["category"] for s in series if s["photo_count"])]
+
     photos = fetch_all(client)
     pages += [f"/photo/{p['slug']}" for p in photos]
 
