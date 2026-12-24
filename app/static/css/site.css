@@ -453,7 +453,7 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   position: absolute; left: 50%; top: 50%;
   /* A hair wider than the display. The file has a few near-white columns down
      its right side, which showed as a white line along the edge of the glass. */
-  width: 101.6%; height: 100%; object-fit: cover; display: block;
+  max-width: none; width: 101.6%; height: 100%; object-fit: cover; display: block;
   transform: translate(-50%, -50%);
 }
 /* Neither screen touches it. The device blurs nothing and dims nothing —
