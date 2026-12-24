@@ -50,14 +50,44 @@ database, and signs every device out.
 
 ## Changing the code
 
-Push to `main` on GitHub and Vercel redeploys automatically. Two things the
-Vercel build does **not** do, because it never touches the database:
+Push to `main` on GitHub and Vercel redeploys automatically.
 
-- **Database migrations.** After adding an Alembic migration, apply it to
-  Neon yourself: `alembic upgrade head` (your `.env` points at Neon). This is
-  how the `login_attempts` table was added.
-- **Creating the first admin.** Done once with `python -m app.bootstrap`, as
-  above.
+**Database changes go with it.** Alembic keeps the tables in step with the
+code: each change is a small numbered file in `alembic/versions/`, and the
+database remembers the last one it has had.
+
+1. Change `app/models.py`.
+2. `make migration m="what changed"` writes the file. Read it through.
+3. Push. The Vercel build applies it before visitors reach the new code
+   (`scripts/deploy_migrate.py`, called from `vercel.json`). If it fails, the
+   build stops and the site that is already up stays up.
+
+Forgetting step 2 fails a test. `make migrate` applies them by hand if you ever
+need to; your `.env` points at the live database, so that is live too.
+
+**Creating the first admin** is still done once, with `python -m app.bootstrap`,
+as above.
+
+## Email about enquiries
+
+When somebody uses the contact form you get an email, and they get a
+confirmation. It is sent from your own Gmail, which is free and needs no card.
+Until it is set up, enquiries are still saved and shown in `/admin`.
+
+1. Turn on 2-Step Verification for the Google account, if it is off.
+2. Make an app password at **https://myaccount.google.com/apppasswords**. It is
+   sixteen letters, and works only for this.
+3. In Vercel: **Settings → Environment Variables**, add for Production:
+   - `MAIL_USERNAME`: the Gmail address
+   - `MAIL_PASSWORD`: the sixteen letters
+   - `NOTIFY_EMAIL`: only if notices should go somewhere other than
+     `CONTACT_EMAIL`
+4. Redeploy (Deployments → ⋯ → Redeploy), so the new values are picked up.
+
+Replying to a notice replies to the person who wrote. An address is sent at
+most two confirmations a day, and mail stops after 150 enquiries in a day, so
+the form cannot be used to pester anyone. Changing the Google account's
+password cancels app passwords: make a new one and repeat step 3.
 
 Environment variables live in the Vercel project settings (and, for local
 runs, in `.env`). The template with every variable explained is

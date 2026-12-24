@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 135 tests |
+| Tests | pytest + httpx | 158 tests |
 
 ---
 
@@ -236,8 +236,7 @@ on storage and bandwidth rather than on work already done.
    ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a long passphrase' python -m app.bootstrap
    ```
 
-   Re-run `alembic upgrade head` the same way whenever a migration is added
-   (this is how `login_attempts` was applied).
+   Later migrations are applied by the Vercel build on each push to `main`.
 5. Upload photographs from a local run (`make dev`), which shares the database
    and photo store: Vercel refuses request bodies over 4.5 MB.
 6. To change the password later: `make password`.
@@ -295,9 +294,14 @@ live site. Upload real photographs through `/admin` instead.
 
 ## Known limitations
 
-- **Enquiries are stored, not emailed.** The admin lists them and offers a
-  `mailto:` reply. Wiring SMTP or a transactional provider needs credentials
-  you'd have to supply.
+- **Enquiries are stored, then emailed.** A notice goes to the owner and a
+  confirmation to the sender, over Gmail with an app password (see
+  [DEPLOY.md](DEPLOY.md)). With none set, or the mail server down, the enquiry
+  is still saved and listed in `/admin`.
+- **The 3D files are cut down.** `static/vendor/three/stage.min.js` is three.js
+  r184 bundled (ES module, minified, tree-shaken) from only the names `site.js`
+  uses as `THREE.*`, plus `GLTFLoader`; `scripts/slim_model.py` does the same for
+  the phone. Using a new `THREE` name means bundling it again.
 - **The seeded plates are placeholders,** not photographs.
 - **Rate limiting is database-backed per IP** for both sign-in attempts
   (8 per 15 minutes) and enquiries (5 per hour), so the window holds across

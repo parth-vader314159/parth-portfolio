@@ -23,6 +23,9 @@ os.environ["CLOUDINARY_CLOUD_NAME"] = ""
 os.environ["CLOUDINARY_API_KEY"] = ""
 os.environ["CLOUDINARY_API_SECRET"] = ""
 os.environ["S3_BUCKET"] = ""
+# Nor may a test run email anybody.
+os.environ["MAIL_USERNAME"] = ""
+os.environ["MAIL_PASSWORD"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 

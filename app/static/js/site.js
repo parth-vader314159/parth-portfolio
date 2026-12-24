@@ -11,9 +11,16 @@
 
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* A handheld. It gets the same sequence drawn more cheaply: fewer pixels, no
+     shadow pass, and glass that is tinted rather than refracted. site.css drops
+     its frosted panels under the same query. */
+  var handheld = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+
   /* initStage publishes the camera here once the model is up, so the
      opening sequence can push in without owning any of the 3D. */
   var stageCtl = null;
+  /* True while the phone is still on its way down the wire. */
+  var stageWaiting = false;
 
   function on(el, evt, fn, opts) { if (el) el.addEventListener(evt, fn, opts); }
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -242,7 +249,7 @@
        the viewer black. The frame is sized from the photograph's own
        proportions, so nothing moves when the two change over. */
     function show(el) {
-      var full = el.getAttribute("data-full");
+      var full = bigEnough(el);
       var thumb = el.querySelector("img");
       var ready = thumb && thumb.complete && thumb.naturalWidth;
       fit();
@@ -251,6 +258,24 @@
       var big = new Image();
       big.onload = function () { if (plates[index] === el) img.src = full; };
       big.src = full;
+    }
+
+    /* The full file can be several megabytes. A phone gets the smallest size
+       that is still sharp on its screen, with room to look closer. */
+    function bigEnough(el) {
+      var full = el.getAttribute("data-full");
+      var thumb = el.querySelector("img");
+      if (!handheld || !thumb) return full;
+      var w = parseInt(thumb.getAttribute("width"), 10) || 1;
+      var h = parseInt(thumb.getAttribute("height"), 10) || 1;
+      var shown = Math.min(window.innerWidth, window.innerHeight * w / h);
+      var need = shown * Math.min(window.devicePixelRatio || 1, 3) * 1.25;
+      var sizes = (thumb.getAttribute("srcset") || "").split(", ").map(function (part) {
+        var bits = part.trim().split(" ");
+        return { url: bits[0], w: parseInt(bits[1], 10) || 0 };
+      }).filter(function (c) { return c.w >= need; });
+      sizes.sort(function (a, b) { return a.w - b.w; });
+      return sizes.length ? sizes[0].url : full;
     }
 
     function fit() {
@@ -749,6 +774,25 @@
       }
     };
 
+    /* The confirmation, as a pop-up. A browser without <dialog> gets the same
+       words above the form. */
+    function thank(message) {
+      var pop = $("#sent-pop");
+      if (pop && typeof pop.showModal === "function") {
+        $("#sent-text").textContent = message;
+        pop.showModal();
+        return;
+      }
+      var note = document.createElement("p");
+      note.className = "u-note u-note--ok";
+      note.setAttribute("role", "status");
+      note.textContent = "Message sent. " + message;
+      form.prepend(note);
+      note.scrollIntoView({ block: "center" });
+    }
+    on($("#sent-close"), "click", function () { $("#sent-pop").close(); });
+    on($("#sent-pop"), "click", function (e) { if (e.target === this) this.close(); });
+
     function showError(field, message) {
       var input = form.elements[field];
       var err = $("#" + field + "-err");
@@ -840,14 +884,14 @@
         .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; }); })
         .then(function (res) {
           if (res.ok) {
-            var email = form.elements.email.value;
-            var note = document.createElement("p");
-            note.className = "u-note u-note--ok";
-            note.setAttribute("role", "status");
-            note.innerHTML = "<b>Brief received.</b> I'll reply to " + email.replace(/[<>&"]/g, "") + " within two days.";
+            var email = form.elements.email.value.trim();
             form.reset();
-            form.prepend(note);
-            note.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+            // reset() does not reach the chips, which are buttons.
+            var first = $("#shoot-type [data-value]");
+            if (first) first.click();
+            thank(res.body.confirmed
+              ? "A confirmation is on its way to " + email + ". I'll reply within two days."
+              : "It's with me now. I'll reply to " + email + " within two days.");
             return;
           }
           if (res.status === 429) {
@@ -885,6 +929,7 @@
     var hint = $("#stage-hint");
 
     function fail(message) {
+      stageWaiting = false;
       canvas.style.display = "none";
       if (hint) hint.textContent = message;
     }
@@ -906,6 +951,14 @@
       return;
     }
 
+    /* Nor on a phone with next to no memory: a tab that is killed for using
+       too much shows nothing at all. The screens still play, flat. */
+    if (handheld && navigator.deviceMemory && navigator.deviceMemory <= 2) {
+      fail("Scroll to unlock it");
+      return;
+    }
+
+    stageWaiting = true;
     var asked = false;
     onView(canvas, 200, function (near) {
       if (!near || asked) return;
@@ -914,12 +967,10 @@
     });
 
     function start() {
-      var threeUrl = canvas.getAttribute("data-three");
-      var loaderUrl = canvas.getAttribute("data-loader");
       var modelUrl = canvas.getAttribute("data-model");
 
-      Promise.all([import(threeUrl), import(loaderUrl)])
-        .then(function (mods) { build(mods[0], mods[1].GLTFLoader, modelUrl); })
+      import(canvas.getAttribute("data-three"))
+        .then(function (three) { build(three, three.GLTFLoader, modelUrl); })
         .catch(function (err) {
           console.error("stage: module load failed", err);
           fail("Static view — 3D unavailable");
@@ -940,12 +991,12 @@
          window at 2x is ten million of them, every frame, and that is what
          the scrolling was waiting for. The interface on the glass is DOM, so
          it stays at full sharpness whatever this is set to. */
-      var BUDGET = 3.2e6, quality = 1;
+      var BUDGET = handheld ? 9e5 : 3.2e6, quality = 1;
       function density(w, h) {
         return Math.max(0.75, Math.min(window.devicePixelRatio || 1, 2,
           Math.sqrt(BUDGET / Math.max(w * h, 1))) * quality);
       }
-      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.enabled = !handheld;
       renderer.shadowMap.type = THREE.PCFShadowMap;
 
       var scene = new THREE.Scene();
@@ -964,7 +1015,7 @@
       shadowPlane.rotation.x = -Math.PI / 2;
       shadowPlane.position.y = 0.0005;
       shadowPlane.receiveShadow = true;
-      scene.add(shadowPlane);
+      if (!handheld) scene.add(shadowPlane);
 
       scene.add(new THREE.HemisphereLight(0x9aa7b3, 0x111110, 0.9));
       var key = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -1060,8 +1111,22 @@
           o.castShadow = true;
           o.receiveShadow = true;
           if (o.material && "envMapIntensity" in o.material) o.material.envMapIntensity = 0.9;
+          /* Refracting glass has the whole scene drawn a second time, every
+             frame, to have something to refract. Tinted glass does not. */
+          if (handheld && /^glass screen$/i.test((o.material && o.material.name) || "")) {
+            /* The pane over the display. The interface is laid over it anyway,
+               and all that showed of it was a bright line down one edge. */
+            o.visible = false;
+          } else if (handheld && o.material && o.material.transmission > 0) {
+            o.material = o.material.clone();
+            o.material.opacity = 1 - 0.85 * o.material.transmission;
+            o.material.transmission = 0;
+            o.material.transparent = true;
+            o.material.depthWrite = false;
+          }
         });
         body.add(model);
+        stageWaiting = false;
 
         var camAz = Math.atan2(cam.position.x, cam.position.z);
 
@@ -1281,11 +1346,11 @@
           /* Turn the screen to the viewer by the shortest way round, then
              close the distance. */
           if (spinAtZoom === null) spinAtZoom = spin;
-          /* Two movements, not one: the phone turns square-on first, and only
-             then does the camera close the distance. Overlapping them reads
-             as a lurch. */
-          var turn = ease(zoomT / 0.3);
-          var dolly = ease((zoomT - 0.22) / 0.78);
+          /* Two movements with a beat between them: the phone turns square-on
+             and stops, and only then does the camera close the distance. The
+             headline has cleared (HERO_GONE) before either starts. */
+          var turn = ease((zoomT - 0.18) / 0.3);
+          var dolly = ease((zoomT - 0.56) / 0.44);
           var target = faceAngle === null ? spinAtZoom : faceAngle;
           var delta = target - spinAtZoom;
           delta = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -1515,33 +1580,41 @@
       }
     } catch (err) { /* private mode, or nonsense in the slot */ }
 
-    var stop = typeof AbortController === "function" ? new AbortController() : null;
-    var bail = setTimeout(function () { if (stop) stop.abort(); }, 6000);
+    /* Last in the queue: it is a detail on a decoration, and on a slow link it
+       should not be competing with the phone it is drawn on. */
+    if (document.readyState !== "complete") {
+      on(window, "load", function () { setTimeout(ask, 1200); });
+    } else ask();
 
-    fetch("https://wttr.in/?format=j1", {
-      signal: stop ? stop.signal : undefined,
-      mode: "cors", credentials: "omit", cache: "no-store"
-    })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (doc) {
-        var now = doc && doc.current_condition && doc.current_condition[0];
-        if (!now) return;
-        var degrees = parseFloat(now.temp_C);
-        var code = parseInt(now.weatherCode, 10);
-        if (isNaN(degrees) || isNaN(code)) return;
+    function ask() {
+      var stop = typeof AbortController === "function" ? new AbortController() : null;
+      var bail = setTimeout(function () { if (stop) stop.abort(); }, 6000);
 
-        var where = doc.nearest_area && doc.nearest_area[0];
-        var place = where && where.areaName && where.areaName[0]
-          ? where.areaName[0].value : "";
-
-        paint(degrees, code, place);
-        try {
-          sessionStorage.setItem(CACHE,
-            JSON.stringify({ t: degrees, c: code, p: place, at: Date.now() }));
-        } catch (err) { /* nothing to do about a full or absent store */ }
+      fetch("https://wttr.in/?format=j1", {
+        signal: stop ? stop.signal : undefined,
+        mode: "cors", credentials: "omit", cache: "no-store"
       })
-      .catch(function () { /* the drawn figure stands */ })
-      .then(function () { clearTimeout(bail); });
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (doc) {
+          var now = doc && doc.current_condition && doc.current_condition[0];
+          if (!now) return;
+          var degrees = parseFloat(now.temp_C);
+          var code = parseInt(now.weatherCode, 10);
+          if (isNaN(degrees) || isNaN(code)) return;
+
+          var where = doc.nearest_area && doc.nearest_area[0];
+          var place = where && where.areaName && where.areaName[0]
+            ? where.areaName[0].value : "";
+
+          paint(degrees, code, place);
+          try {
+            sessionStorage.setItem(CACHE,
+              JSON.stringify({ t: degrees, c: code, p: place, at: Date.now() }));
+          } catch (err) { /* nothing to do about a full or absent store */ }
+        })
+        .catch(function () { /* the drawn figure stands */ })
+        .then(function () { clearTimeout(bail); });
+    }
   }
 
   /* ------------------------------------------------------- stage cue ---- */
@@ -1658,17 +1731,21 @@
 
     /* Where the whole track sits, and how far into it we are. */
     function progress() {
-      var first = acts[0];
-      var top = first.getBoundingClientRect().top + window.scrollY;
-      var total = acts.reduce(function (sum, a) { return sum + a.offsetHeight; }, 0);
-      if (total <= 0) return 0;
-      return clamp01((window.scrollY - top + window.innerHeight) / total);
+      if (trackLen <= 0) return 0;
+      return clamp01((window.scrollY - trackTop + vh) / trackLen);
     }
 
-    /* Each act's share of the track, as [start, end] fractions. */
-    var bounds = null;
+    /* Each act's share of the track, as [start, end] fractions, and the size
+       of everything the frames are worked out from. Measured once per window
+       size: asked for on every frame, these make the browser lay the page out
+       again and again. The stage's own height is used rather than the
+       window's, which on a phone changes each time the address bar hides. */
+    var bounds = null, trackTop = 0, trackLen = 0, vw = 0, vh = 0;
     function slices() {
+      vw = sticky.clientWidth; vh = sticky.clientHeight;
       var total = acts.reduce(function (sum, a) { return sum + a.offsetHeight; }, 0);
+      trackTop = acts[0].getBoundingClientRect().top + window.scrollY;
+      trackLen = total;
       var at = 0;
       bounds = acts.map(function (a) {
         var start = at / total;
@@ -1693,7 +1770,6 @@
        across; a portrait one is a phone held upright. */
     var boxW = 0, boxH = 0, boxKey = "";
     function sizeScreen(ratio, landscape) {
-      var vw = window.innerWidth, vh = window.innerHeight;
       var key = ratio.toFixed(4) + "/" + landscape + "/" + vw + "x" + vh;
       if (key === boxKey) return;
       boxKey = key;
@@ -1756,7 +1832,7 @@
     /* The sequence follows the scroll rather than being nailed to it. A mouse
        wheel arrives in steps, and drawn step for step that is a judder; eased
        over about a tenth of a second it is a camera move. */
-    var PACE = 0.2;          // of the whole sequence, per second
+    var PACE = 1.7;          // windows of scroll, per second
     var shownP = null, then = 0;
     function follow(now) {
       var want = progress();
@@ -1768,13 +1844,14 @@
         /* And never faster than it can be watched: a hard flick used to land
            on the far side of the unlock without having shown it. Someone who
            has left the sequence altogether is not made to wait for it. */
-        var most = want > 0 && want < 1 ? dt * PACE : 1;
+        var most = want > 0 && want < 1 ? dt * PACE * vh / trackLen : 1;
         shownP += Math.max(-most, Math.min(most, move));
       }
       if (Math.abs(want - shownP) < 0.00004) shownP = want;
       return { p: shownP, dt: dt, there: shownP === want };
     }
 
+    var HERO_GONE = 0.16;    // of the zoom
     var home = $("#scr-home");
     var iconBox = null;
     var queued = false;
@@ -1784,16 +1861,20 @@
       var step = follow(now || performance.now());
       var p = step.p;
       if (!live && !step.there) request();
-      var landscape = window.innerWidth / window.innerHeight >= 1.3;
+      var landscape = vw / vh >= 1.3;
 
       var zoom = localFor("zoom", p);
       var unlock = localFor("unlock", p);
       var opening = localFor("open", p);
+      /* The last act is four things in turn, never two at once: the icon
+         opens, the Gallery is there to be looked at, the page's own bars
+         arrive, and only then does the window pass to the albums. */
+      var grow = clamp01(opening / 0.42);
 
       /* float -> zoom: the hero clears out as the phone squares up. It sits
          in front of the phone, so once it has gone it is taken out of the
          way entirely rather than left hanging over the display. */
-      var heroOut = clamp01(zoom / 0.34);
+      var heroOut = clamp01(zoom / HERO_GONE);
       put(hero, "opacity", String(1 - heroOut));
       put(hero, "transform", "translateY(" + (-30 * heroOut).toFixed(2) + "px)");
       put(hero, "visibility", heroOut < 1 ? "" : "hidden");
@@ -1817,7 +1898,6 @@
          wallpaper under it is the texture the glass already carries, waking
          it adds the interface to a picture that was always there rather than
          swapping one picture for another. */
-      var vw = window.innerWidth, vh = window.innerHeight;
       var q = stageCtl && stageCtl.glassQuad(landscape);
       var ratio = q ? q.ratio : (landscape ? 2.1646 : 0.4620);
       sizeScreen(ratio, landscape);
@@ -1846,6 +1926,9 @@
          an angle while it drifts under the hero, and square-on and full size
          by the time the camera has closed. */
       var seen = clamp01((q.facing - 0.18) / 0.28);
+      /* Until the phone has arrived there is nothing for a screen to be on,
+         and a flat one would cover the headline. */
+      if (stageWaiting && zoom === 0) seen = 0;
       put(screen, "opacity", seen.toFixed(3));
 
       /* The glass over it. Square-on it is almost nothing; off-axis it catches
@@ -1868,7 +1951,7 @@
 
       /* The phone stays. It is the thing being used, so it only goes when the
          Gallery leaves it and takes the window. */
-      if (canvas) put(canvas, "opacity", String(1 - clamp01((opening - 0.08) / 0.3)));
+      if (canvas) put(canvas, "opacity", String(1 - clamp01((grow - 0.15) / 0.6)));
 
       /* unlock: the lock screen lifts, One UI's own gesture. */
       var eu = ease(unlock);
@@ -1876,18 +1959,18 @@
       put(lock, "opacity", String(1 - clamp01((unlock - 0.5) / 0.5)));
 
       /* open: the Gallery icon's rounded square grows into the app. */
-      if (openIn) put(openIn, "opacity", String(clamp01((opening - 0.25) / 0.35)));
+      if (openIn) put(openIn, "opacity", String(clamp01((grow - 0.35) / 0.45)));
       if (opening > 0 && icon) {
         /* The phone has stopped by now, so where the icon is only has to be
            asked once per opening. */
         var r = iconBox || (iconBox = icon.getBoundingClientRect());
-        var eo = ease(opening);
+        var eo = ease(grow);
         var inv = 1 - eo;
         put(open, "opacity", "1");
         put(open, "clipPath", "inset(" +
           (r.top * inv).toFixed(1) + "px " +
-          ((window.innerWidth - r.right) * inv).toFixed(1) + "px " +
-          ((window.innerHeight - r.bottom) * inv).toFixed(1) + "px " +
+          ((vw - r.right) * inv).toFixed(1) + "px " +
+          ((vh - r.bottom) * inv).toFixed(1) + "px " +
           (r.left * inv).toFixed(1) + "px round " + (26 * inv).toFixed(1) + "px)");
       } else {
         iconBox = null;
@@ -1895,12 +1978,12 @@
       }
 
       /* The last stretch hands the window to the real page underneath. */
-      var gone = 1 - clamp01((opening - 0.76) / 0.24);
+      var gone = 1 - clamp01((opening - 0.86) / 0.14);
       put(sticky, "opacity", String(gone));
       // The flight is waiting underneath, and it is there to be clicked.
       put(sticky, "pointerEvents", gone < 0.5 ? "none" : "");
 
-      var shown = clamp01((opening - 0.62) / 0.3);
+      var shown = clamp01((opening - 0.62) / 0.14);
       if (tabbar) {
         put(tabbar, "opacity", String(shown));
         put(tabbar, "visibility", shown > 0 ? "visible" : "hidden");
@@ -1932,7 +2015,11 @@
     });
 
     on(window, "scroll", request, { passive: true });
-    on(window, "resize", function () { bounds = null; iconBox = null; request(); });
+    on(window, "resize", function () {
+      // The address bar coming and going is not a new window.
+      if (bounds && sticky.clientWidth === vw && sticky.clientHeight === vh) return;
+      bounds = null; iconBox = null; request();
+    });
     draw();
   }
 
@@ -1951,27 +2038,43 @@
     var room = $(".fly-room", root);
     var stage = $(".fly-stage", root);
     var name = $("#fly-name"), kind = $("#fly-kind"), count = $("#fly-count");
+    var words = name && name.parentElement;
     if (cards.length < 3 || !room || !stage) return;
     root.classList.add("is-on");
 
-    var GAP = 820;           // between one cover and the next, in px of depth
-    var LEAD = 640;          // how far off the first one starts
-    var end = LEAD + GAP * (cards.length - 1) - 60;
+    /* One cover at a time. Each comes up, stops where it can be looked at for
+       HOLD of its stretch of scroll, and is gone before the next is in view:
+       they stand further apart than the eye is allowed to see (CLEAR to FOG). */
+    var GAP = 1700;          // between one cover and the next, in px of depth
+    var NEAR = 110;          // how far off a cover stops
+    var CLEAR = 500, FOG = 1450;
+    var LEAD = NEAR + FOG;   // the first one starts out of sight
+    var HOLD = 0.5;
+    var end = GAP * (cards.length - 1) + FOG;
     var span = 1, vw = 0, vh = 0, topY = 0;
 
+    /* How far along the room we are for a share of the scroll. */
+    function along(p) {
+      var leg = p * cards.length;
+      var i = Math.min(cards.length - 1, Math.floor(leg));
+      var t = Math.min(1, (leg - i) / (1 - HOLD));
+      t = t * t * (3 - 2 * t);
+      return i === 0 ? FOG * t : FOG + GAP * (i - 1 + t);
+    }
+
     function lay() {
-      vw = window.innerWidth; vh = window.innerHeight;
+      vw = window.innerWidth; vh = stage.offsetHeight;
       topY = root.getBoundingClientRect().top + window.scrollY;
       span = Math.max(1, root.offsetHeight - stage.offsetHeight);
       cards.forEach(function (card, i) {
-        /* Left and right by turns, wandering up and down, and the last one
-           dead ahead so the flight arrives somewhere. */
+        /* Left and right by turns, and the last one dead ahead so the flight
+           arrives somewhere. */
         var last = i === cards.length - 1;
         var side = i % 2 ? 1 : -1;
-        var x = last ? 0 : side * vw * (vw < 700 ? 0.17 : 0.235) * (1 + 0.16 * Math.sin(i * 2.4));
-        var y = last ? -vh * 0.03 : vh * 0.13 * Math.sin(i * 1.9 + 0.6) - vh * 0.03;
+        var x = last ? 0 : side * vw * (vw < 700 ? 0.05 : 0.13);
+        var y = -vh * (vw < 700 ? 0.07 : 0.03);
         card.style.transform = "translate(-50%,-50%) translate3d(" + x.toFixed(1) + "px," +
-          y.toFixed(1) + "px," + (-(LEAD + GAP * i)) + "px) rotateY(" + (last ? 0 : side * -9) + "deg)";
+          y.toFixed(1) + "px," + (-(LEAD + GAP * i)) + "px) rotateY(" + (last ? 0 : side * -7) + "deg)";
       });
     }
 
@@ -1984,11 +2087,11 @@
       var dt = then ? Math.min((now - then) / 1000, 0.1) : 0;
       then = now;
 
-      var want = Math.max(0, Math.min(1, (window.scrollY - topY) / span)) * end;
+      var want = along(Math.max(0, Math.min(1, (window.scrollY - topY) / span)));
       if (z === null) z = want;
       else {
-        // About two covers a second at the most, however hard the flick.
-        var most = want > 0 && want < end ? dt * GAP * 2 : end;
+        // Rather under a second from one to the next, however hard the flick.
+        var most = want > 0 && want < end ? dt * GAP * 1.2 : end;
         z += Math.max(-most, Math.min(most, (want - z) * (1 - Math.exp(-dt * 7))));
       }
       if (Math.abs(want - z) < 0.2) z = want;
@@ -2004,7 +2107,7 @@
       for (var i = 0; i < cards.length; i++) {
         var off = LEAD + GAP * i - z;         // how far in front of us it is
         var seen = off > 0
-          ? 1 - Math.max(0, Math.min(1, (off - 900) / 2100))
+          ? 1 - Math.max(0, Math.min(1, (off - CLEAR) / (FOG - CLEAR)))
           : 1 - Math.min(1, -off / 420);
         seen = Math.round(seen * 100) / 100;
         if (last[i] !== seen) {
@@ -2013,7 +2116,7 @@
           cards[i].style.visibility = seen > 0 ? "visible" : "hidden";
           cards[i].style.pointerEvents = seen > 0.45 ? "auto" : "none";
         }
-        if (off > -140 && i < ahead) ahead = i;
+        if (off > -420 && i < ahead) ahead = i;
       }
       if (ahead !== current) {
         current = ahead;
@@ -2022,6 +2125,8 @@
         if (kind) kind.textContent = c.getAttribute("data-kind");
         if (count) count.textContent = (ahead + 1 < 10 ? "0" : "") + (ahead + 1);
       }
+      // The name comes and goes with the picture it belongs to.
+      if (words && last.words !== last[ahead]) words.style.opacity = last.words = last[ahead];
     }
 
     if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -2040,7 +2145,10 @@
       live = seen;
       if (live) requestAnimationFrame(frame);
     });
-    on(window, "resize", lay);
+    on(window, "resize", function () {
+      // As in the opening: the address bar is not a new window.
+      if (window.innerWidth !== vw || stage.offsetHeight !== vh) lay();
+    });
     on(window, "load", lay);
   }
 

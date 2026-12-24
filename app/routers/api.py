@@ -19,7 +19,7 @@ from app.schemas import (
     SiteStats,
 )
 from app.services import gallery
-from app.services.inquiries import InquiryRateLimited, create_inquiry
+from app.services.inquiries import InquiryRateLimited, receive_brief
 
 router = APIRouter(prefix="/api", tags=["public"])
 
@@ -100,11 +100,11 @@ def submit_inquiry(
     payload: InquiryCreate, request: Request, db: Session = Depends(get_db)
 ) -> dict:
     try:
-        create_inquiry(db, payload, request.client.host if request.client else None)
+        confirmed = receive_brief(db, payload, request.client.host if request.client else None)
     except InquiryRateLimited:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="You've sent a few already — try again in a minute.",
         )
     # Deliberately thin: never echo the stored row back to an anonymous caller.
-    return {"ok": True, "message": "Brief received."}
+    return {"ok": True, "message": "Brief received.", "confirmed": confirmed}

@@ -142,11 +142,17 @@ def hero_photo(db: Session) -> Photo | None:
 
 
 def recent_photos(db: Session, limit: int = 5) -> list[Photo]:
+    """The newest pictures by when they were taken, as the camera recorded it.
+
+    Not by when they were uploaded: a whole archive goes up in an afternoon,
+    in folder order. A file with no date cannot claim to be recent, so those
+    come last.
+    """
     return list(
         db.scalars(
             select(Photo).options(joinedload(Photo.series))
             .where(Photo.is_published.is_(True))
-            .order_by(Photo.id.desc())
+            .order_by(Photo.captured_at.desc().nulls_last(), Photo.id.desc())
             .limit(limit)
         ).all()
     )
@@ -244,22 +250,3 @@ def menu_extras(db: Session) -> dict:
         },
         "menu_photo": to_photo_out(latest[0]) if latest else None,
     }
-
-
-def flight(albums: list[SeriesOut], limit: int = 14) -> list[SeriesOut]:
-    """The albums the home page flies through, one genre after another.
-
-    Dealt round the categories rather than taken in order, so consecutive
-    frames differ; a genre that runs out simply stops being dealt.
-    """
-    hands: dict[Category, list[SeriesOut]] = {}
-    for item in albums:
-        if item.thumbs:
-            hands.setdefault(item.category, []).append(item)
-    deck: list[SeriesOut] = []
-    while hands and len(deck) < limit:
-        for category in list(hands):
-            deck.append(hands[category].pop(0))
-            if not hands[category]:
-                del hands[category]
-    return deck[:limit]

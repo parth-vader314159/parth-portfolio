@@ -114,7 +114,7 @@ def menu_links(request: Request, counts: dict[str, str] | None = None) -> list[d
         {"label": "Archive", "href": request.url_for("archive"), "meta": counts.get("archive", "")},
         {"label": "Series", "href": request.url_for("series_index"), "meta": counts.get("series", "")},
         {"label": "About", "href": request.url_for("about"), "meta": ""},
-        {"label": "Contact", "href": request.url_for("contact"), "meta": ""},
+        {"label": "Contact us", "href": request.url_for("contact"), "meta": ""},
     ]
 
 

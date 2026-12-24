@@ -69,6 +69,17 @@ class Settings(BaseSettings):
     cloudinary_api_key: str = Field(default="")
     cloudinary_api_secret: str = Field(default="")
 
+    # --- email about enquiries ---
+    # A Gmail address and an app password for it (not the account's own
+    # password): myaccount.google.com/apppasswords. Empty means no email is
+    # sent; enquiries are still stored and shown in /admin.
+    mail_username: str = Field(default="")
+    mail_password: str = Field(default="")
+    mail_host: str = Field(default="smtp.gmail.com")
+    mail_port: int = Field(default=465)
+    # Where notices of a new enquiry go. contact_email when empty.
+    notify_email: str = Field(default="")
+
     # --- site content shown in the UI ---
     contact_email: str = Field(default="parth314159@gmail.com")
     contact_phone: str = Field(default="+91 7988412754")
@@ -78,6 +89,12 @@ class Settings(BaseSettings):
     years_shooting: int = Field(default=5)
     # Shown in the series "Shot on" fact and under the isolated frame.
     shot_on: str = Field(default="Phone, handheld")
+
+    @field_validator("mail_password")
+    @classmethod
+    def _close_up_app_password(cls, v: str) -> str:
+        """Google shows it as four groups of four; the spaces are not part of it."""
+        return "".join(v.split())
 
     @field_validator("database_url")
     @classmethod

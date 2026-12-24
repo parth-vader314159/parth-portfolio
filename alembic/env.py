@@ -2,7 +2,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from app.config import settings
 from app.db import Base
@@ -43,6 +43,10 @@ def run_migrations_online() -> None:
             render_as_batch=True,
         )
         with context.begin_transaction():
+            if connection.dialect.name == "postgresql":
+                # Two deploys close together take turns rather than collide.
+                # Let go with the transaction, whichever way it ends.
+                connection.execute(text("SELECT pg_advisory_xact_lock(290307)"))
             context.run_migrations()
 
 

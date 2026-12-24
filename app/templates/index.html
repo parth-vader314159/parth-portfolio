@@ -6,15 +6,14 @@
 {# The opening sequence needs three.js and the phone, and without these it
    cannot even start asking for them: site.js has to arrive, parse and run
    before its dynamic import fires, so the two largest files on the page
-   queue up behind the smallest. These hints hand the browser all three
-   requests while it is still reading the head, and the module ones warm the
-   same cache entry the import later resolves to — no second fetch. Only on
-   this page; no other one has a stage. #}
+   queue up behind the smallest. These hints hand the browser both requests
+   while it is still reading the head. Only on this page; no other one has a
+   stage — and only on a wide window. On a phone's connection they would
+   compete with the headline and the type, so there the words come first and
+   the 3D follows them. #}
 {% block head %}
-<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.module.js') }}">
-<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/three.core.js') }}">
-<link rel="modulepreload" href="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}">
-<link rel="preload" href="{{ asset('models/galaxy-s26.glb') }}" as="fetch" type="model/gltf-binary" crossorigin>
+<link rel="modulepreload" media="(min-width: 761px)" href="{{ asset('vendor/three/stage.min.js') }}">
+<link rel="preload" media="(min-width: 761px)" href="{{ asset('models/galaxy-s26.glb') }}" as="fetch" type="model/gltf-binary" crossorigin>
 {% endblock %}
 
 {% block content %}
@@ -38,8 +37,7 @@
 
     <div class="dev-floor" aria-hidden="true"></div>
     <canvas id="stage" class="dev-stage"
-            data-three="{{ url_for('static', path='vendor/three/three.module.js') }}"
-            data-loader="{{ url_for('static', path='vendor/three/GLTFLoader.js') }}"
+            data-three="{{ asset('vendor/three/stage.min.js') }}"
             data-model="{{ asset('models/galaxy-s26.glb') }}"
             aria-hidden="true"></canvas>
 
@@ -83,38 +81,41 @@
         </div>
         <div class="u-body">
           <div class="u-albums">
-            {% for m in main_albums[:3] %}{{ album(m, main=true) }}{% endfor %}
+            {% for m in main_albums %}{{ album(m, main=true) }}{% endfor %}
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  {# The scroll track. Its height is what the sequence is scrubbed against. #}
+  {# The scroll track. Its height is what the sequence is scrubbed against:
+     --h is each act's length in hundredths of a window. Lock and home are
+     rests — nothing moves in them, so there is time to take in the screen
+     that has just arrived before the next thing happens. #}
   <div class="dev-track" aria-hidden="true">
-    <div data-act="float"  style="height:130vh"></div>
-    <div data-act="zoom"   style="height:300vh"></div>
-    <div data-act="lock"   style="height:160vh"></div>
-    <div data-act="unlock" style="height:170vh"></div>
-    <div data-act="home"   style="height:160vh"></div>
-    <div data-act="open"   style="height:200vh"></div>
+    <div data-act="float"  style="--h:120"></div>
+    <div data-act="zoom"   style="--h:300"></div>
+    <div data-act="lock"   style="--h:150"></div>
+    <div data-act="unlock" style="--h:150"></div>
+    <div data-act="home"   style="--h:140"></div>
+    <div data-act="open"   style="--h:320"></div>
   </div>
 </div>
 
 {# ── The flight ──────────────────────────────────────────────────────────
-   Out of the phone and through the albums. Script switches it on; without it,
-   or with motion reduced, it is not there at all. Every album in it is also
-   inside one of the main albums directly below, so it is hidden from assistive tech and the tab
-   order rather than read out twice. #}
-{% if flight|length >= 3 %}
-<div class="fly" id="flight" style="--n:{{ flight|length }}">
+   Out of the phone and through the main albums, one at a time. Script
+   switches it on; without it, or with motion reduced, it is not there at all.
+   Every album in it is also directly below, so it is hidden from assistive
+   tech and the tab order rather than read out twice. #}
+{% if main_albums|length >= 3 %}
+<div class="fly" id="flight" style="--n:{{ main_albums|length }}">
   <div class="fly-stage">
     <div class="fly-room" aria-hidden="true">
-      {% for s in flight %}
+      {% for s in main_albums %}
       {%- set c = s.thumbs[0] %}
       {%- set wide = c.width > c.height %}
-      <a class="fly-card{{ ' fly-card--wide' if wide }}" href="{{ url_for('series_detail', slug=s.slug) }}" tabindex="-1"
-         data-name="{{ s.title }}" data-kind="{{ s.category.label }}"
+      <a class="fly-card{{ ' fly-card--wide' if wide }}" href="{{ url_for('main_album', name=s.slug) }}" tabindex="-1"
+         data-name="{{ s.title }}" data-kind="{{ s.photo_count }} picture{{ '' if s.photo_count == 1 else 's' }}"
          style="aspect-ratio:{{ c.width }}/{{ c.height }};background:{{ c.placeholder_color }}">
         <img src="{{ c.src }}" srcset="{{ c.srcset }}" sizes="{{ '(max-width:700px) 74vw, 600px' if wide else '(max-width:700px) 54vw, 360px' }}"
              width="{{ c.width }}" height="{{ c.height }}" alt="" loading="lazy" decoding="async" draggable="false">
@@ -123,11 +124,11 @@
     </div>
     <div class="fly-hud">
       <div aria-hidden="true">
-        <span class="fly-kind" id="fly-kind">{{ flight[0].category.label }}</span>
-        <span class="fly-name" id="fly-name">{{ flight[0].title }}</span>
-        <span class="fly-count num"><b id="fly-count">01</b> / {{ '%02d'|format(flight|length) }}</span>
+        <span class="fly-kind" id="fly-kind">{{ main_albums[0].photo_count }} pictures</span>
+        <span class="fly-name" id="fly-name">{{ main_albums[0].title }}</span>
+        <span class="fly-count num"><b id="fly-count">01</b> / {{ '%02d'|format(main_albums|length) }}</span>
       </div>
-      <a class="u-chip fly-skip" href="#albums">Skip to all albums</a>
+      <a class="u-chip fly-skip" href="#albums">Skip to the albums</a>
     </div>
   </div>
 </div>

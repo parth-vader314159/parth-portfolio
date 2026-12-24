@@ -294,6 +294,30 @@ svg[color] { color: inherit; }
 .u-note--ok { background: var(--u-blue-dim); color: var(--u-ink); }
 .u-note--err { background: rgba(255, 107, 84, .14); color: #ffb3a3; }
 
+/* The pop-up that says a message went. One UI's own: a card that rises from
+   the foot of a phone, centred on anything wider. */
+.u-pop {
+  width: min(400px, calc(100% - 28px)); margin: auto; padding: 30px 26px 24px;
+  border: 0; border-radius: 28px; text-align: center;
+  background: #26262b; color: var(--u-ink);
+}
+.u-pop[open] { animation: rise .42s cubic-bezier(.2, .85, .25, 1) both; }
+.u-pop::backdrop { background: rgba(6, 6, 7, .72); }
+.u-pop-mark {
+  display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto;
+  border-radius: 999px; background: var(--u-blue-dim); color: var(--u-blue);
+}
+.u-pop-mark svg { width: 30px; height: 30px; }
+.u-pop-mark path { stroke-dasharray: 22; animation: tick .5s .28s cubic-bezier(.3, .8, .3, 1) both; }
+@keyframes tick { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+.u-pop h2 { font: 400 27px/1.14 var(--font-display); letter-spacing: -.024em; margin: 18px 0 0; }
+.u-pop p {
+  font: 400 15px/1.6 var(--font-body); letter-spacing: -.012em;
+  margin: 10px 0 0; color: var(--u-dim); overflow-wrap: anywhere;
+}
+.u-pop .u-fill { width: 100%; margin-top: 24px; text-align: center; }
+@media (max-width: 560px) { .u-pop { margin-bottom: max(14px, env(safe-area-inset-bottom)); } }
+
 /* The caption plate the canvas lays over an album cover. */
 .u-alb-scrim {
   position: absolute; inset: auto 0 0 0; height: 62%;
@@ -363,6 +387,9 @@ body[data-page="index"] .u-chrome { opacity: 0; }
   overflow: hidden; background: #0b0b0a;
 }
 .dev-track { position: relative; z-index: 20; pointer-events: none; }
+.dev-track > div { height: calc(var(--h) * 1vh); }
+/* A thumb covers less ground than a wheel. Same acts, same rests, less road. */
+@media (max-width: 760px) { .dev-track > div { height: calc(var(--h) * .72vh); } }
 
 .dev-floor {
   position: absolute; inset: 0; pointer-events: none;
@@ -424,7 +451,9 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 }
 .scr-wall img {
   position: absolute; left: 50%; top: 50%;
-  width: 100%; height: 100%; object-fit: cover; display: block;
+  /* A hair wider than the display. The file has a few near-white columns down
+     its right side, which showed as a white line along the edge of the glass. */
+  width: 101.6%; height: 100%; object-fit: cover; display: block;
   transform: translate(-50%, -50%);
 }
 /* Neither screen touches it. The device blurs nothing and dims nothing —
@@ -709,7 +738,7 @@ body[data-page="index"] .u-chrome { opacity: 0; }
      the phone and the picture turns with it. Cropping the upright picture
      to a landscape window instead would show only its washed-out middle
      band, which is not what the device shows. */
-  .scr-wall img { width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
+  .scr-wall img { width: 101.6cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
 
   /* The camera is in the phone, so turning the phone moves it: it rides
      round to whichever edge the device's top has become. */
@@ -772,8 +801,11 @@ body[data-page="index"] .u-chrome { opacity: 0; }
 .fly.is-on {
   display: block; position: relative; z-index: 1;
   margin-top: -100vh; margin-top: -100svh;
-  height: calc(100vh + var(--n) * 45vh);
+  height: calc(100vh + var(--n) * 110vh);
 }
+@media (max-width: 760px) { .fly.is-on { height: calc(100vh + var(--n) * 80vh); } }
+/* A breath between the last album flown past and the page that lists them. */
+.fly.is-on + #albums { margin-top: clamp(48px, 12vh, 120px); }
 .fly-stage {
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
   perspective: 900px; perspective-origin: 50% 48%;
@@ -1336,6 +1368,21 @@ a.row:focus-visible,
 /* Moving between pages: the bar stays put, the selected pill slides to the new
    tab and the page behind changes over. The browser does all of it, and one
    that cannot simply loads the page as before. */
+/* Frosted glass has the browser blur what is behind it again on every frame it
+   moves over. On a phone that is most of the cost of a scroll, and on a small
+   screen a tint reads the same. site.js makes its own cuts under this query. */
+@media (hover: none) and (pointer: coarse) {
+  .lk-btn, .hm-search, .hm-dock, .u-tabbar > div {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .lk-btn { background: rgba(38, 22, 150, .62); }
+  .hm-search { background: rgba(48, 26, 124, .78); }
+  .hm-dock { background: rgba(196, 184, 226, .30); }
+  .u-tabbar > div { background: rgb(38, 38, 43); }
+  .app-art i { filter: none; }
+  .scr-glass::before { mix-blend-mode: normal; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   .u-tabbar { view-transition-name: tabbar; }

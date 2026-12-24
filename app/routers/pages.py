@@ -17,7 +17,7 @@ from app.deps import base_context, templates
 from app.models import Category, Photo, Series, ShootType
 from app.schemas import InquiryCreate
 from app.services import gallery
-from app.services.inquiries import InquiryRateLimited, create_inquiry
+from app.services.inquiries import InquiryRateLimited, receive_brief
 
 router = APIRouter()
 
@@ -54,7 +54,6 @@ def home(request: Request, db: Session = Depends(get_db)):
             solo=gallery.to_photo_out(solo) if solo else None,
             solo_index=(solo.position + 1) if solo else 1,
             main_albums=gallery.main_albums(rows),
-            flight=gallery.flight(rows),
             latest_series=gallery.to_series_out(latest) if latest else None,
             subjects=[c.label for c in Category if counts.get(c.value)],
             stats=gallery.site_stats(db),
@@ -156,10 +155,18 @@ def main_album(name: str, request: Request, db: Session = Depends(get_db)):
     )
 
 
+# Albums that were folded into another, so links to them still land.
+MERGED_ALBUMS = {"moto-expo-arrivals": "moto-expo"}
+
+
 @router.get("/series/{slug}", response_class=HTMLResponse, name="series_detail")
 def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
     series = gallery.get_series_by_slug(db, slug)
     if series is None or not series.is_published:
+        if slug in MERGED_ALBUMS:
+            return RedirectResponse(
+                request.url_for("series_detail", slug=MERGED_ALBUMS[slug]), status_code=301
+            )
         raise HTTPException(status_code=404, detail="Series not found")
 
     photos = [p for p in series.photos if p.is_published]
@@ -274,6 +281,7 @@ def _contact_context(request: Request, db: Session | None = None, **extra) -> di
         form_error=extra.pop("form_error", None),
         sent=extra.pop("sent", False),
         sent_email=extra.pop("sent_email", ""),
+        confirmed=extra.pop("confirmed", False),
         **extra,
     )
 
@@ -283,12 +291,13 @@ def contact(
     request: Request,
     sent: bool = False,
     email: str = "",
+    confirmed: bool = False,
     db: Session = Depends(get_db),
 ):
     return templates.TemplateResponse(
         request,
         "contact.html",
-        _contact_context(request, db=db, sent=sent, sent_email=email),
+        _contact_context(request, db=db, sent=sent, sent_email=email, confirmed=confirmed),
     )
 
 
@@ -328,7 +337,7 @@ def contact_submit(
         )
 
     try:
-        create_inquiry(db, payload, request.client.host if request.client else None)
+        confirmed = receive_brief(db, payload, request.client.host if request.client else None)
     except InquiryRateLimited:
         return templates.TemplateResponse(
             request,
@@ -343,8 +352,9 @@ def contact_submit(
         )
 
     # POST/redirect/GET so a refresh cannot resubmit the brief.
+    query = {"sent": 1, "email": payload.email, "confirmed": int(confirmed)}
     return RedirectResponse(
-        f"{request.url_for('contact')}?{urlencode({'sent': 1, 'email': payload.email})}",
+        f"{request.url_for('contact')}?{urlencode(query)}",
         status_code=status.HTTP_303_SEE_OTHER,
     )
 

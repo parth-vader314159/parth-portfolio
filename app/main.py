@@ -43,7 +43,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if not settings.is_production else None,
 )
 
-# three.js is 2MB of JavaScript as it sits on disk and about a quarter of
+# three.js is 600KB of JavaScript as it sits on disk and about a quarter of
 # that over the wire, which is the difference between a phone showing the
 # opening sequence and a phone showing nothing for several seconds. Text
 # compresses; the .glb and the WebP derivatives are already packed, and the
@@ -61,13 +61,12 @@ class CachedStatic(StaticFiles):
 
     Two shelf lives, because the URLs differ. Anything `asset()` builds carries
     the file's mtime in the query, so a new file is a new URL and the old one
-    can be kept forever. The vendored three.js reaches its own `./three.core.js`
-    by a relative path we cannot stamp, so those keep a day of freshness and a
-    month of `stale-while-revalidate`: instant from cache, refreshed in the
-    background, never more than a day behind.
+    can be kept forever. Anything else keeps a day of freshness and a month of
+    `stale-while-revalidate`: instant from cache, refreshed in the background,
+    never more than a day behind.
     """
 
-    IMMUTABLE = frozenset({"css", "js", "img", "fonts", "models"})
+    IMMUTABLE = frozenset({"css", "js", "img", "fonts", "models", "vendor"})
     # s-maxage is the one Vercel's edge reads: without it the CDN holds
     # nothing and every visitor, not just every reload, wakes the function.
     YEAR = "public, max-age=31536000, s-maxage=31536000, immutable"
@@ -104,7 +103,7 @@ app.include_router(admin.router)
 # edit in /admin can take a minute, and one visit, to appear.
 EDGE_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
 _EDGE_PAGES = re.compile(
-    r"/|/(archive|series|about|contact)|/(series|photo)/[^/]+"
+    r"/|/(archive|series|about|contact)|/(series|albums|photo)/[^/]+"
     r"|/api/(photos|series)(/[^/]+)?|/api/(categories|stats)"
 )
 

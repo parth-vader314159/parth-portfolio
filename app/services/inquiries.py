@@ -13,12 +13,19 @@ from sqlalchemy.orm import Session
 
 from app.models import Inquiry
 from app.schemas import InquiryCreate
+from app.services import mailer
 
 logger = logging.getLogger(__name__)
 
 # One IP may send this many briefs per window before being asked to wait.
 RATE_LIMIT_MAX = 5
 RATE_LIMIT_WINDOW = timedelta(hours=1)
+
+# The confirmation goes to whatever address was typed, which need not be the
+# sender's own. These keep the form from being used to pester someone, and
+# keep a flood from using up the mailbox's daily allowance.
+CONFIRMATIONS_PER_ADDRESS = 2
+MAILED_PER_DAY = 150
 
 
 class InquiryRateLimited(Exception):
@@ -67,3 +74,34 @@ def create_inquiry(
     db.refresh(inquiry)
     logger.info("Inquiry %s stored from %s", inquiry.id, payload.email)
     return inquiry
+
+
+def _since_yesterday(db: Session, *where) -> int:
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    return db.scalar(
+        select(func.count()).select_from(Inquiry).where(Inquiry.created_at >= since, *where)
+    ) or 0
+
+
+def receive_brief(db: Session, payload: InquiryCreate, source_ip: str | None = None) -> bool:
+    """Store a brief, tell Parth, and confirm it to the sender.
+
+    True when a confirmation is on its way, so the page never promises one
+    that is not. Mail is sent before answering, because a serverless function
+    may be frozen the moment it has: a few seconds of "Sending…" is the price.
+    """
+    inquiry = create_inquiry(db, payload, source_ip)
+    if inquiry.id is None:
+        return mailer.configured()  # the honeypot; look like any other success
+    if not mailer.configured():
+        logger.warning("Inquiry %s stored, but email is not set up", inquiry.id)
+        return False
+    if _since_yesterday(db) > MAILED_PER_DAY:
+        logger.warning("Inquiry %s stored without email: over the daily limit", inquiry.id)
+        return False
+
+    theirs = _since_yesterday(db, func.lower(Inquiry.email) == inquiry.email.lower())
+    told, confirmed = mailer.announce(inquiry, confirm=theirs <= CONFIRMATIONS_PER_ADDRESS)
+    if not told:
+        logger.error("Inquiry %s stored, but the notice was not sent", inquiry.id)
+    return confirmed
