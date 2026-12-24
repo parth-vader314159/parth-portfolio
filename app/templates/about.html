@@ -1,66 +1,72 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tile with context %}
-{% block title %}About · {{ site.name }}{% endblock %}
-{% block description %}Patiala-based photographer. Automotive, wildlife, street and portrait commissions across Punjab, Haryana and Delhi NCR.{% endblock %}
+{% block title %}About me · {{ site.name }}{% endblock %}
+{% block description %}Photographer in Patiala. Cars, streets, wildlife, portraits and concerts, across Punjab, Haryana and Delhi NCR. Top 100 finalist, Wallmag Photography Awards 2026.{% endblock %}
 
 {% block content %}
-{# The Gallery's "Collections" tab: the story card, the counters, the specs. #}
 <div class="u-sec">
-  <h1>Stories</h1>
+  <h1>About me</h1>
 </div>
 
-<div class="u-body">
-  <div class="u-card" style="padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,52vw),1fr))">
-    {# 4/5 is the canvas's ratio; the cap stops it from running the whole
-       screen on a wide monitor and pushing the rest below the fold. #}
-    <div style="aspect-ratio:4/5;max-height:62vh;background:var(--u-raise);position:relative;overflow:hidden">
-      {% if portrait %}
-      <img src="{{ portrait.src }}" srcset="{{ portrait.srcset }}" sizes="(max-width:560px) 100vw, 40vw"
-           width="{{ portrait.width }}" height="{{ portrait.height }}"
-           alt="{{ portrait.caption or portrait.title }}" loading="eager" decoding="async"
-           style="display:block;width:100%;height:100%;object-fit:cover">
-      {% endif %}
-    </div>
-    <div style="padding:clamp(20px,3vw,32px)">
-      <span class="lbl" style="color:var(--u-blue);font-size:10px">Story</span>
-      <h2 style="font:400 clamp(21px,2.6vw,29px)/1.14 var(--font-display);letter-spacing:-.024em;margin:12px 0 0;max-width:19ch">Patiala, a phone, and no patience for staged pictures.</h2>
-      <p style="font:400 15px/1.7 var(--font-body);letter-spacing:-.012em;margin:16px 0 0;color:var(--u-dim)">I started by watching cars on screens and never left the habit of chasing moving things. Wildlife taught me to wait; street taught me to stop waiting. The abstract work is what's left when I take everything recognisable out of the frame.</p>
-      <p style="font:400 15px/1.7 var(--font-body);letter-spacing:-.012em;margin:12px 0 0;color:var(--u-dim)">Available across Punjab, Haryana and Delhi NCR. Graded by hand, not filtered.</p>
-      <a class="u-chip" href="{{ url_for('contact') }}" style="margin-top:20px">Work with me</a>
+<div class="u-body ab">
+  {# One picture from each main album: whichever fronts it, so choosing a new
+     cover in the admin changes it here too. #}
+  {% if collage %}
+  <div class="ab-collage" data-n="{{ collage|length }}">
+    {% for main in collage %}
+    {%- set c = main.thumbs[0] %}
+    <a class="ab-pic ab-pic--{{ main.slug }}" href="{{ url_for('main_album', name=main.slug) }}" style="background:{{ c.placeholder_color }}">
+      <img src="{{ c.src }}" srcset="{{ c.srcset }}"
+           sizes="(max-width:760px) {{ '100vw' if main.slug == 'automobile' else '60vw' }}, {{ '56vw' if main.slug == 'automobile' else '32vw' }}"
+           width="{{ c.width }}" height="{{ c.height }}" alt=""
+           loading="eager" decoding="async">
+      <b>{{ main.title }}</b>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="ab-main">
+    <section class="u-card ab-story">
+      <p class="ab-lede">I’ve always had a thing for photographing things that catch my eye — sometimes it’s a car, sometimes a street, sometimes just a moment that I don’t want to forget.</p>
+      <div class="ab-text">
+        <p>It started with cars. What began as an interest in photographing them slowly turned into something bigger. I found myself looking beyond the obvious, drawn to wildlife, the little details of everyday life, and eventually, the more abstract side of photography.</p>
+        <p>Wildlife made me slow down and be patient. Street photography made me quicker to react. Experimenting with abstract photography made me look at familiar things a little differently. I guess that’s what I enjoy most about photography — there’s always another way to see something.</p>
+      </div>
+      <div class="ab-foot">
+        <p>Available across Punjab, Haryana and Delhi NCR. Every photograph is individually edited and colour graded by hand.</p>
+        <a class="u-fill" href="{{ url_for('contact') }}">Work with me</a>
+      </div>
+    </section>
+
+    <div class="ab-side">
+      <section class="u-card ab-award">
+        <span class="lbl">Award</span>
+        <h2>Top 100 finalist</h2>
+        <p>Wallmag Photography Awards 2026</p>
+      </section>
+      <section class="u-card ab-facts">
+        <div class="u-row"><span class="lbl">Shoots</span><span class="u-val">{{ shoot_kinds|join(', ') }}</span></div>
+        <div class="u-row"><span class="lbl">Based</span><span class="u-val">{{ site.contact_studio }}</span></div>
+        <div class="u-row"><span class="lbl">Instagram</span><a class="u-link" href="https://instagram.com/{{ site.contact_instagram|replace('@','') }}" rel="me noopener" target="_blank">{{ site.contact_instagram }}</a></div>
+      </section>
     </div>
   </div>
 
-  {# The counters are read from the database, not the canvas's round numbers. #}
-  <div class="u-stats" style="margin-top:14px">
-    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.frames_online }}">{{ '%02d'|format(stats.frames_online) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Frames</span></div>
-    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.ongoing_series }}">{{ '%02d'|format(stats.ongoing_series) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Albums</span></div>
-    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.years_shooting }}">{{ '%02d'|format(stats.years_shooting) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Years</span></div>
-    <div class="u-card"><span class="u-stat-num num" data-count="{{ stats.commissions }}">{{ '%02d'|format(stats.commissions) }}</span><span class="lbl" style="color:var(--u-dim);font-size:10px;margin-top:9px">Commissions</span></div>
-  </div>
-
-  <div class="u-card" style="margin-top:14px;padding:6px 22px 10px">
-    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
-      <span class="lbl" style="color:var(--u-dim);font-size:10px">Genres</span>
-      <span class="u-val">{{ shoot_kinds|join(' · ') }}</span>
-    </div>
-    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
-      <span class="lbl" style="color:var(--u-dim);font-size:10px">Published</span>
-      <span class="u-val">Wallmag Magazine</span>
-    </div>
-    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
-      <span class="lbl" style="color:var(--u-dim);font-size:10px">Based</span>
-      <span class="u-val">{{ site.contact_studio }}</span>
-    </div>
-    <div class="u-row" style="grid-template-columns:minmax(96px,130px) minmax(0,1fr)">
-      <span class="lbl" style="color:var(--u-dim);font-size:10px">Elsewhere</span>
-      <a class="u-link" href="https://instagram.com/{{ site.contact_instagram|replace('@','') }}" rel="me noopener" target="_blank" style="overflow-wrap:anywhere">{{ site.contact_instagram }}</a>
-    </div>
+  {# Read from the database. Commissions join once there is one to count. #}
+  <div class="u-stats">
+    {% for n, label in [(stats.frames_online, 'Photos'), (stats.ongoing_series, 'Albums'), (stats.years_shooting, 'Years'), (stats.commissions, 'Commissions')] if n %}
+    <div class="u-card"><span class="u-stat-num num" data-count="{{ n }}">{{ '%02d'|format(n) }}</span><span class="lbl">{{ label }}</span></div>
+    {% endfor %}
   </div>
 
   {% if strip %}
-  <div class="u-shots" style="margin-top:14px">
-    {% for photo in strip %}{{ tile(photo, across=strip|length) }}{% endfor %}
-  </div>
+  <section>
+    <div class="ab-head"><h2>Latest pictures</h2><a class="u-link" href="{{ url_for('archive') }}">View all</a></div>
+    <div class="u-shots">
+      {% for photo in strip %}{{ tile(photo, across=strip|length) }}{% endfor %}
+    </div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

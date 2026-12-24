@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import settings
@@ -196,22 +196,43 @@ def category_counts(db: Session) -> dict[str, int]:
     return counts
 
 
+def set_cover(db: Session, photo: Photo, cover_for: str | None) -> None:
+    """Choose or unchoose a cover, standing down whichever held the place."""
+    cover_for = cover_for if cover_for in ("album", "main") and photo.series_id else None
+    if cover_for:
+        db.execute(
+            update(Photo)
+            .where(Photo.series_id == photo.series_id, Photo.id != photo.id)
+            .values(cover_for=None)
+        )
+    if cover_for == "main":
+        db.execute(
+            update(Photo)
+            .where(Photo.category == photo.category, Photo.id != photo.id,
+                   Photo.cover_for == "main")
+            .values(cover_for="album")
+        )
+    photo.cover_for = cover_for
+
+
 def main_albums(albums: list[SeriesOut]) -> list[dict]:
     """The five main albums, each holding the albums filed under it.
 
-    Shaped like an album so the same cover draws both. The cover is the one
-    its first album wears; a main album with nothing in it is left out.
+    Shaped like an album so the same cover draws both. The cover is the
+    photograph chosen for it, or else the one its first album wears; a main
+    album with nothing in it is left out.
     """
     mains = []
     for category in Category:
         inside = [a for a in albums if a.category == category and a.photo_count]
         if inside:
+            chosen = [a for a in inside if a.thumbs and a.thumbs[0].cover_for == "main"]
             mains.append({
                 "slug": category.value,
                 "title": category.label,
                 "albums": inside,
                 "photo_count": sum(a.photo_count for a in inside),
-                "thumbs": inside[0].thumbs,
+                "thumbs": (chosen or inside)[0].thumbs,
             })
     return mains
 

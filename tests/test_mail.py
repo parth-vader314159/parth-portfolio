@@ -15,6 +15,7 @@ def outbox(monkeypatch):
     monkeypatch.setattr(settings, "mail_username", "studio@example.com")
     monkeypatch.setattr(settings, "mail_password", "secret")
     monkeypatch.setattr(settings, "contact_email", "parth@example.com")
+    monkeypatch.setattr(settings, "display_email", "hello@example.com")
     monkeypatch.setattr(settings, "notify_email", "")
     sent = []
 
@@ -45,7 +46,7 @@ def test_both_sides_hear_about_a_brief(client, outbox):
     notice, confirmation = sent
     assert notice["To"] == "parth@example.com" and notice["Reply-To"] == GOOD["email"]
     assert "Ravi Kumar" in notice["Subject"] and GOOD["brief"] in notice.get_content()
-    assert confirmation["To"] == GOOD["email"] and confirmation["Reply-To"] == "parth@example.com"
+    assert confirmation["To"] == GOOD["email"] and confirmation["Reply-To"] == "hello@example.com"
     assert "Hi Ravi," in confirmation.get_content()
 
 

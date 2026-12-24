@@ -109,8 +109,7 @@ def _album_rows(db: Session) -> list:
     rows = []
     for item in gallery.list_series(db):
         out = gallery.to_series_out(item)
-        published = [p for p in item.photos if p.is_published]
-        out.thumbs = [gallery.to_photo_out(p) for p in published[:1]]
+        out.thumbs = [gallery.to_photo_out(item.cover)] if item.cover else []
         rows.append(out)
     return rows
 
@@ -192,7 +191,7 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
             series_index=index,
             series_location=location,
             next_series=gallery.to_series_out(following) if following else None,
-            cover=gallery.to_photo_out(photos[0]) if photos else None,
+            cover=gallery.to_photo_out(series.cover) if series.cover else None,
             # v5's album screen is a full grid, not a cover plus a pair.
             photos=[gallery.to_photo_out(p) for p in photos],
             # The chip row across the top switches between albums.
@@ -237,12 +236,6 @@ def photo_detail(slug: str, request: Request, db: Session = Depends(get_db)):
 
 @router.get("/about", response_class=HTMLResponse, name="about")
 def about(request: Request, db: Session = Depends(get_db)):
-    portrait = db.scalar(
-        select(Photo)
-        .where(Photo.is_published.is_(True), Photo.category == Category.portrait)
-        .order_by(Photo.position.asc(), Photo.id.desc())
-        .limit(1)
-    )
     counts = gallery.category_counts(db)
     shoot_kinds = [c.label for c in Category if counts.get(c.value)]
 
@@ -252,14 +245,10 @@ def about(request: Request, db: Session = Depends(get_db)):
         base_context(
             request,
             "about",
-            portrait=gallery.to_photo_out(portrait) if portrait else None,
+            collage=gallery.main_albums(_album_rows(db)),
             stats=gallery.site_stats(db),
             shoot_kinds=shoot_kinds or [c.label for c in Category],
-            strip=[
-                gallery.to_photo_out(p)
-                for p in gallery.recent_photos(db, 3)
-                if portrait is None or p.id != portrait.id
-            ],
+            strip=[gallery.to_photo_out(p) for p in gallery.recent_photos(db, 8)],
             **gallery.menu_extras(db),
         ),
     )

@@ -86,7 +86,7 @@ def confirmation(inquiry: Inquiry) -> EmailMessage:
         "--\n"
         "You're getting this because this address was entered in the contact "
         "form on my site. If that wasn't you, you can ignore it.\n",
-        reply_to=settings.contact_email,
+        reply_to=settings.display_email,
     )
 
 

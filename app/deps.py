@@ -93,7 +93,7 @@ class SiteContext:
     def __init__(self) -> None:
         self.name = settings.app_name
         self.base_url = settings.base_url.rstrip("/")
-        self.contact_email = settings.contact_email
+        self.contact_email = settings.display_email
         self.contact_phone = settings.contact_phone
         self.contact_instagram = settings.contact_instagram
         self.contact_studio = settings.contact_studio
@@ -113,7 +113,7 @@ def menu_links(request: Request, counts: dict[str, str] | None = None) -> list[d
         {"label": "Index", "href": request.url_for("home"), "meta": ""},
         {"label": "Archive", "href": request.url_for("archive"), "meta": counts.get("archive", "")},
         {"label": "Series", "href": request.url_for("series_index"), "meta": counts.get("series", "")},
-        {"label": "About", "href": request.url_for("about"), "meta": ""},
+        {"label": "About me", "href": request.url_for("about"), "meta": ""},
         {"label": "Contact us", "href": request.url_for("contact"), "meta": ""},
     ]
 

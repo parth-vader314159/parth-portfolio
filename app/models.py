@@ -131,8 +131,10 @@ class Series(Base):
 
     @property
     def cover(self) -> Photo | None:
+        """The photograph chosen in the admin, or the first one."""
         published = [p for p in self.photos if p.is_published]
-        return published[0] if published else None
+        chosen = [p for p in published if p.cover_for]
+        return next(iter(chosen or published), None)
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Series {self.slug!r}>"
@@ -166,6 +168,8 @@ class Photo(Base):
 
     is_published: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # "album": the cover of its own album. "main": of its main album as well.
+    cover_for: Mapped[str | None] = mapped_column(String(10), default=None)
     position: Mapped[int] = mapped_column(Integer, default=0, index=True)
     captured_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None

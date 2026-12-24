@@ -38,6 +38,7 @@ class PhotoOut(BaseModel):
     full: str = ""
     # "Category · Location" strap, filled by the API for client-side rendering.
     meta: str = ""
+    cover_for: str | None = None
     # Shown in the viewer's footer. Derived, not stored.
     subject: str = ""
     year: int | None = None
@@ -91,7 +92,7 @@ class SeriesOut(BaseModel):
     summary: str | None = None
     category_note: str | None = None
     photo_count: int = 0
-    # First three published frames, shown as thumbnails in the contents table.
+    # The cover, when the album has a published photograph.
     thumbs: list[PhotoOut] = Field(default_factory=list)
 
 

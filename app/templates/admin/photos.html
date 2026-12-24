@@ -115,6 +115,7 @@
           </span>
         </span>
         <span class="admin-row-flags">
+          {% if p.cover_for %}<span class="pill pill--featured">cover</span>{% endif %}
           {% if p.is_featured %}<span class="pill pill--featured">featured</span>{% endif %}
           <span class="pill pill--{{ 'published' if p.is_published else 'draft' }}">
             {{ 'published' if p.is_published else 'draft' }}
@@ -161,6 +162,15 @@
           <label for="position-{{ p.id }}">Order</label>
           <input class="input pp-num" id="position-{{ p.id }}" name="position" type="number" value="{{ p.position }}">
           <span class="hint">Lower numbers appear first.</span>
+        </div>
+        <div class="field">
+          <label for="cover-{{ p.id }}">Cover</label>
+          <select class="input" id="cover-{{ p.id }}" name="cover_for">
+            {% for value, text in [('', 'Not a cover'), ('album', 'Of its album'), ('main', 'Of its album and main album')] %}
+            <option value="{{ value }}" {% if (p.cover_for or '') == value %}selected{% endif %}>{{ text }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">Replaces the cover there now.</span>
         </div>
         <div class="field">
           <label>Stored</label>

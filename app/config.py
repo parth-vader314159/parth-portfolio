@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     notify_email: str = Field(default="")
 
     # --- site content shown in the UI ---
+    # The address visitors see and reply to. Notices do not go here: they go
+    # to notify_email, or contact_email.
+    display_email: str = Field(default="parth290307@gmail.com")
     contact_email: str = Field(default="parth314159@gmail.com")
     contact_phone: str = Field(default="+91 7988412754")
     contact_instagram: str = Field(default="@pi_3.141592653589793238")

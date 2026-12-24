@@ -229,6 +229,7 @@ def photo_update(
     is_published: str = Form(""),
     is_featured: str = Form(""),
     position: str = Form(""),
+    cover_for: str = Form(""),
     db: Session = Depends(get_db),
     admin: AdminUser = Depends(require_admin_page),
 ):
@@ -256,6 +257,7 @@ def photo_update(
     photo.is_featured = bool(is_featured)
     if position.strip().lstrip("-").isdigit():
         photo.position = int(position)
+    gallery.set_cover(db, photo, cover_for)
 
     db.commit()
     logger.info("Admin %s updated photo %s", admin.email, photo.slug)

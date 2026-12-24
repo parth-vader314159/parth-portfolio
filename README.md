@@ -23,7 +23,7 @@ into named classes. Rules carry the artboard id they came from (`2a`–`2g`).
 | Migrations | Alembic (batch mode, so SQLite can ALTER) | — |
 | Images | Pillow | Responsive WebP derivatives generated on upload |
 | Auth | Argon2 + JWT in an httpOnly cookie | No token is exposed to page JS |
-| Tests | pytest + httpx | 158 tests |
+| Tests | pytest + httpx | 163 tests |
 
 ---
 
@@ -90,7 +90,7 @@ Everything lives in `.env` (see `.env.example`). No secret is hardcoded.
 | `ACCESS_TOKEN_TTL_MINUTES` | `720` | Admin session lifetime |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Read only by `python -m app.seed` |
 | `MAX_UPLOAD_BYTES` | `26214400` (25MB) | Per-file upload cap |
-| `CONTACT_EMAIL`, `CONTACT_PHONE`, `CONTACT_INSTAGRAM`, `CONTACT_STUDIO` | from the design | Rendered on Contact |
+| `DISPLAY_EMAIL`, `CONTACT_PHONE`, `CONTACT_INSTAGRAM`, `CONTACT_STUDIO` | from the design | Rendered on Contact |
 | `BOOKINGS_OPEN` | `true` | Drives the "Bookings open" tag and the hero "New" badge |
 | `YEARS_SHOOTING` | `5` | The one About stat that cannot be derived from data |
 
