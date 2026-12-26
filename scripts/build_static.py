@@ -32,6 +32,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.gallery import PhotoSort  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
@@ -115,7 +116,13 @@ def main() -> int:
     for slug in categories:
         items = fetch_all(client, f"&category={slug}")
         write(DIST / "data" / f"photos-{slug}.json", json.dumps({"items": items}, separators=(",", ":")))
-    print(f"  {len(categories) + 1} catalogue files")
+    # The other ways to sort, each as the order of the ids.
+    orders = {
+        sort.value: [p["id"] for p in client.get(f"/api/photos?show=all&sort={sort.value}").json()["items"]]
+        for sort in PhotoSort
+    }
+    write(DIST / "data" / "orders.json", json.dumps(orders, separators=(",", ":")))
+    print(f"  {len(categories) + 2} catalogue files")
 
     # --- the files the app served itself ---------------------------------
     for route, name in (("/robots.txt", "robots.txt"), ("/sitemap.xml", "sitemap.xml")):

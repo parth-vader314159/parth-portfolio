@@ -1,7 +1,6 @@
 """Server-rendered pages. One route per artboard in the design canvas."""
 from __future__ import annotations
 
-from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -71,6 +70,8 @@ def archive(
     request: Request,
     category: str | None = None,
     offset: int = 0,
+    sort: str | None = None,
+    show: str | None = None,
     db: Session = Depends(get_db),
 ):
     active = None
@@ -80,13 +81,30 @@ def archive(
             # Unknown filter — show everything rather than a dead end.
             return RedirectResponse(request.url_for("archive"), status_code=302)
         if active.value != category:
-            target = request.url_for("archive").include_query_params(category=active.value)
+            target = request.url.include_query_params(category=active.value)
             return RedirectResponse(target, status_code=301)
 
     # A deep-linked "Load more" URL renders every frame up to that offset so
     # the page matches what the reader would have had after clicking.
+    show_all = show == "all"
     limit = max(ARCHIVE_PAGE_SIZE, min(offset + ARCHIVE_PAGE_SIZE, gallery.MAX_PAGE_SIZE))
-    page_data = gallery.list_photos(db, category=active, offset=0, limit=limit)
+    # An order nobody offers is ignored, like an unknown filter.
+    order = next((s for s in gallery.PhotoSort if s.value == sort), gallery.PhotoSort.album)
+    page_data = gallery.list_photos(
+        db, category=active, offset=0, limit=None if show_all else limit, sort=order
+    )
+
+    def archive_link(**change) -> str:
+        """This page's address with one choice changed and the others kept."""
+        now = {"category": active, "sort": order, "show": show_all, "offset": None, **change}
+        query = {
+            "category": now["category"].value if now["category"] else None,
+            "sort": now["sort"].value if now["sort"] is not gallery.PhotoSort.album else None,
+            "show": "all" if now["show"] else None,
+            "offset": now["offset"],
+        }
+        query = urlencode({k: v for k, v in query.items() if v is not None})
+        return str(request.url_for("archive")) + (f"?{query}" if query else "")
 
     return templates.TemplateResponse(
         request,
@@ -97,6 +115,10 @@ def archive(
             page_data=page_data,
             active_category=active,
             categories=list(Category),
+            sorts=list(gallery.PhotoSort),
+            active_sort=order,
+            show_all=show_all,
+            archive_link=archive_link,
             category_counts=gallery.category_counts(db),
             year_from=_year_from(db),
             **gallery.menu_extras(db),
@@ -154,17 +176,17 @@ def main_album(name: str, request: Request, db: Session = Depends(get_db)):
     )
 
 
-# Albums that were folded into another, so links to them still land.
-MERGED_ALBUMS = {"moto-expo-arrivals": "moto-expo"}
+# Albums that were renamed or folded into another, so links to them still land.
+MOVED_ALBUMS = {"moto-expo-arrivals": "moto-expo", "outside": "natural-light"}
 
 
 @router.get("/series/{slug}", response_class=HTMLResponse, name="series_detail")
 def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
     series = gallery.get_series_by_slug(db, slug)
     if series is None or not series.is_published:
-        if slug in MERGED_ALBUMS:
+        if slug in MOVED_ALBUMS:
             return RedirectResponse(
-                request.url_for("series_detail", slug=MERGED_ALBUMS[slug]), status_code=301
+                request.url_for("series_detail", slug=MOVED_ALBUMS[slug]), status_code=301
             )
         raise HTTPException(status_code=404, detail="Series not found")
 
@@ -177,10 +199,6 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
     index = ids.index(series.id) + 1 if series.id in ids else 1
     following = published[index % len(published)] if len(published) > 1 else None
 
-    # Location is read off the frames rather than stored on the series.
-    places = [p.location for p in photos if p.location]
-    location = Counter(places).most_common(1)[0][0] if places else None
-
     return templates.TemplateResponse(
         request,
         "series_detail.html",
@@ -189,7 +207,6 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
             "series",
             series=gallery.to_series_out(series),
             series_index=index,
-            series_location=location,
             next_series=gallery.to_series_out(following) if following else None,
             cover=gallery.to_photo_out(series.cover) if series.cover else None,
             # v5's album screen is a full grid, not a cover plus a pair.
@@ -205,6 +222,14 @@ def series_detail(slug: str, request: Request, db: Session = Depends(get_db)):
 def photo_detail(slug: str, request: Request, db: Session = Depends(get_db)):
     photo = gallery.get_photo_by_slug(db, slug)
     if photo is None or not photo.is_published:
+        # The pictures of Outside took its new name with it.
+        if slug.startswith("outside-"):
+            slug = slug.replace("outside", MOVED_ALBUMS["outside"], 1)
+            moved = gallery.get_photo_by_slug(db, slug)
+            if moved is not None and moved.is_published:
+                return RedirectResponse(
+                    request.url_for("photo_detail", slug=slug), status_code=301
+                )
         raise HTTPException(status_code=404, detail="Photograph not found")
 
     related = db.scalars(

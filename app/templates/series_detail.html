@@ -29,17 +29,14 @@
 {% endif %}
 
 <div class="u-body">
-  <span class="lbl" style="color:var(--u-dim);font-size:10.5px;margin-bottom:10px">
-    {{ series_location or site.contact_studio }} · {{ series.year }} · {{ site.shot_on }}
-  </span>
-
   {% if photos %}
   <div class="u-shots">
     {% for photo in photos %}{{ tile(photo, across=photos|length, eager=(loop.index <= 4)) }}{% endfor %}
   </div>
-  <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:24px 0 0;max-width:62ch">
-    {{ series.summary or 'Shot on the phone in my pocket, no kit to choose from, and the constraint did more for the pictures than any amount of choice would have.' }}
-  </p>
+  {# Only what was written for this album in the admin; nothing stands in for it. #}
+  {% if series.summary %}
+  <p style="font:400 14.5px/1.68 var(--font-body);letter-spacing:-.012em;color:var(--u-dim);margin:24px 0 0;max-width:62ch">{{ series.summary }}</p>
+  {% endif %}
   {% else %}
   <div class="u-card" style="padding:clamp(22px,3vw,32px)">
     <h2 style="font:600 clamp(19px,2.3vw,24px)/1.14 var(--font-body);letter-spacing:-.018em;margin:0">This album has no pictures yet</h2>

@@ -52,6 +52,33 @@ def test_moto_expo_is_merged_and_can_be_split_again(tmp_path):
     assert albums() == before
 
 
+def test_outside_becomes_natural_light_and_back(tmp_path):
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    assert alembic(url, "upgrade", "d2b6f4c7e915").returncode == 0
+    engine = create_engine(url)
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO series (id,slug,title,category,year,position,is_published,created_at,updated_at)"
+                       " VALUES (1,'outside','Outside','portrait',2026,1,1,'2026-01-01','2026-01-01')"))
+        for n, (slug, title) in enumerate([("outside-1", "Outside 1"), ("outside-12", "Outside 12"),
+                                           ("the-tailor", "The Tailor")]):
+            c.execute(text("INSERT INTO photos (slug,title,category,series_id,filename,width,height,placeholder_color,"
+                           "is_published,is_featured,position,created_at,updated_at) VALUES (:s,:t,'portrait',1,'f',1,1,"
+                           "'#000',1,0,:p,'2026-01-01','2026-01-01')"), {"s": slug, "t": title, "p": n})
+
+    def rows():
+        with engine.connect() as c:
+            return ([tuple(r) for r in c.execute(text("SELECT slug, title FROM series"))],
+                    [tuple(r) for r in c.execute(text("SELECT slug, title FROM photos ORDER BY position"))])
+
+    before = rows()
+    assert alembic(url, "upgrade", "head").returncode == 0
+    assert rows() == ([("natural-light", "Natural Light")],
+                      [("natural-light-1", "Natural Light 1"), ("natural-light-12", "Natural Light 12"),
+                       ("the-tailor", "The Tailor")])
+    assert alembic(url, "downgrade", "d2b6f4c7e915").returncode == 0
+    assert rows() == before
+
+
 def test_the_old_album_address_still_lands(client, db):
     response = client.get("/series/moto-expo-arrivals", follow_redirects=False)
     assert response.status_code == 301 and response.headers["location"].endswith("/series/moto-expo")

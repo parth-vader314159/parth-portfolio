@@ -5,6 +5,8 @@ contact form. Read endpoints only ever expose published rows.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
@@ -31,6 +33,8 @@ def list_photos(
     q: str | None = Query(default=None, max_length=120),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=gallery.DEFAULT_PAGE_SIZE, ge=1, le=gallery.MAX_PAGE_SIZE),
+    sort: gallery.PhotoSort = gallery.PhotoSort.album,
+    show: Literal["all"] | None = None,
     db: Session = Depends(get_db),
 ) -> PhotoPage:
     series_id = None
@@ -41,7 +45,8 @@ def list_photos(
         series_id = found.id
 
     page = gallery.list_photos(
-        db, category=category, series_id=series_id, search=q, offset=offset, limit=limit
+        db, category=category, series_id=series_id, search=q, sort=sort,
+        offset=offset, limit=None if show == "all" else limit,
     )
     # The client renders a "category · location" strap under each plate.
     for item in page.items:

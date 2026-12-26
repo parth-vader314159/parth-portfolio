@@ -11,27 +11,44 @@
 </div>
 
 <div class="u-chiprow" id="filter-bar">
-  <a class="u-chip" href="{{ url_for('archive') }}" data-filter="all"
+  <a class="u-chip" href="{{ archive_link(category=none) }}" data-filter="all"
      {% if not active_category %}aria-current="true"{% endif %}>All {{ category_counts['all'] }}</a>
   {% for cat in categories %}
     {% if category_counts[cat.value] %}
-    <a class="u-chip" href="{{ url_for('archive') }}?category={{ cat.value }}" data-filter="{{ cat.value }}"
+    <a class="u-chip" href="{{ archive_link(category=cat) }}" data-filter="{{ cat.value }}"
        {% if active_category == cat %}aria-current="true"{% endif %}>{{ cat.label }}</a>
     {% endif %}
   {% endfor %}
+  <div class="u-tools">
+    <a class="u-chip" id="show-all" href="{{ archive_link(show=not show_all) }}"
+       {% if show_all %}aria-current="true"{% elif not page_data.has_more %}hidden{% endif %}>{{ 'Show fewer' if show_all else 'Show all' }}</a>
+    {# Links inside a <details>, so sorting works before, or without, the script. #}
+    <details class="u-sort" id="sort-menu">
+      <summary class="u-chip">
+        <svg class="u-icon" style="width:15px;height:15px" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.5 15.5L7 19l3.5-3.5M17 19V5M13.5 8.5L17 5l3.5 3.5"></path></svg>
+        <span>Sort: <span id="sort-label">{{ active_sort.label }}</span></span>
+      </summary>
+      <div class="u-sort-menu">
+        {% for s in sorts %}
+        <a href="{{ archive_link(sort=s) }}" data-sort="{{ s.value }}"
+           {% if s == active_sort %}aria-current="true"{% endif %}>{{ s.label }}</a>
+        {% endfor %}
+      </div>
+    </details>
+  </div>
 </div>
 
 <div class="u-body">
   <div class="archive-bar">
     <span class="lbl" id="archive-count" style="color:var(--u-dim);font-size:10.5px">
-      {% if active_category %}Showing {{ page_data.items|length }} in {{ active_category.label }}
-      {% else %}Showing {{ page_data.items|length }} of {{ page_data.total }}{% endif %}
+      Showing {{ page_data["items"]|length }} of {{ page_data.total }}{% if active_category %} in {{ active_category.label }}{% endif %}
     </span>
     <span class="lbl push" style="color:var(--u-blue);font-size:10.5px">Tap any picture to open it</span>
   </div>
 
   <div class="u-shots" id="archive-grid"
-       data-total="{{ page_data.total }}"
+       data-sort="{{ active_sort.value }}"
+       data-show="{{ 'all' if show_all else '' }}"
        data-category="{{ active_category.value if active_category else '' }}">
     {% for photo in page_data.items %}
       {{ tile(photo, across=page_data["items"]|length, eager=(loop.index <= 4)) }}
@@ -48,8 +65,9 @@
     <span class="lbl num" id="archive-loaded" style="color:var(--u-dim);font-size:10.5px">{{ page_data.items|length }} loaded</span>
     {% if page_data.has_more %}
       <a class="u-chip push" id="load-more"
-         href="{{ url_for('archive') }}?{% if active_category %}category={{ active_category.value }}&amp;{% endif %}offset={{ page_data.offset + page_data.limit }}"
+         href="{{ archive_link(offset=page_data.offset + page_data.limit) }}"
          data-next-offset="{{ page_data.offset + page_data.limit }}">Load more</a>
+      <a class="u-chip" id="show-rest" href="{{ archive_link(show=true) }}">Show all {{ page_data.total }}</a>
     {% endif %}
   </div>
 </div>

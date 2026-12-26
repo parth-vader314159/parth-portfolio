@@ -554,41 +554,86 @@
       );
     }
 
-    function apiUrl(category, offset, limit) {
+    /* What the page is showing. The address carries the same three choices, so
+       a link, a reload and the Back button all land on the same pictures. */
+    var STATIC = document.body.getAttribute("data-static") === "1";
+    var FIRST = 13, MORE = 12, DEFAULT_SORT = "album";
+    var state = {
+      category: grid.getAttribute("data-category") || "",
+      sort: grid.getAttribute("data-sort") || DEFAULT_SORT,
+      all: grid.getAttribute("data-show") === "all"
+    };
+
+    function fromAddress() {
+      var params = new URLSearchParams(location.search);
+      return {
+        category: params.get("category") || "",
+        sort: params.get("sort") || DEFAULT_SORT,
+        all: params.get("show") === "all"
+      };
+    }
+
+    /* `change` is laid over the choices in force. Mirrors archive_link(). */
+    function address(change) {
+      var want = Object.assign({}, state, change);
       var params = new URLSearchParams();
-      if (category) params.set("category", category);
-      params.set("offset", String(offset));
-      params.set("limit", String(limit));
-      return "/api/photos?" + params.toString();
+      if (want.category) params.set("category", want.category);
+      if (want.sort !== DEFAULT_SORT) params.set("sort", want.sort);
+      if (want.all) params.set("show", "all");
+      if (want.offset) params.set("offset", String(want.offset));
+      var query = params.toString();
+      return "/archive" + (query ? "?" + query : "");
+    }
+
+    function getJson(url) {
+      return fetch(url, { headers: { Accept: "application/json" } }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    }
+
+    /* A null limit means everything from `offset` on. */
+    function serverPage(offset, limit) {
+      var params = new URLSearchParams({ sort: state.sort, offset: String(offset) });
+      if (state.category) params.set("category", state.category);
+      if (limit === null) params.set("show", "all");
+      else params.set("limit", String(limit));
+      return getJson("/api/photos?" + params.toString());
     }
 
     /* Published as files, there is no API to page through. The whole
        category ships as one document and the slicing happens here, which
        keeps every caller below working on the same page object the server
        used to return. A portfolio's worth of metadata is a few tens of
-       kilobytes, so it is fetched once and kept. */
-    var STATIC = document.body.getAttribute("data-static") === "1";
-    var catalogue = {};
+       kilobytes, so it is fetched once and kept. The orders are worked out
+       when the files are written, so only the server knows how to sort. */
+    var documents = {};
+    function once(url) {
+      if (!documents[url]) {
+        documents[url] = getJson(url);
+        documents[url].catch(function () { delete documents[url]; });
+      }
+      return documents[url];
+    }
 
-    function staticPage(category, offset, limit) {
-      var key = category || "all";
-      var cached = catalogue[key];
-      var got = cached
-        ? Promise.resolve(cached)
-        : fetch("/data/photos-" + key + ".json", { headers: { Accept: "application/json" } })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              return r.json();
-            })
-            .then(function (doc) { catalogue[key] = doc; return doc; });
-
-      return got.then(function (doc) {
-        var items = doc.items.slice(offset, offset + limit);
+    function staticPage(offset, limit) {
+      var sort = state.sort;
+      return Promise.all([
+        once("/data/photos-" + (state.category || "all") + ".json"),
+        sort === DEFAULT_SORT ? null : once("/data/orders.json")
+      ]).then(function (got) {
+        var all = got[0].items;
+        if (got[1] && got[1][sort]) {
+          var place = {};
+          got[1][sort].forEach(function (id, i) { place[id] = i; });
+          all = all.slice().sort(function (a, b) { return place[a.id] - place[b.id]; });
+        }
+        var items = all.slice(offset, limit === null ? undefined : offset + limit);
         return {
           items: items,
-          total: doc.items.length,
+          total: all.length,
           offset: offset,
-          has_more: offset + items.length < doc.items.length
+          has_more: offset + items.length < all.length
         };
       });
     }
@@ -604,110 +649,169 @@
         "</div>";
     }
 
-    /* The label of the filter in force, so "Load more" can keep naming it. */
-    var activeLabel = null;
+    var showAll = $("#show-all");
+    var showRest = $("#show-rest");
+    var sortMenu = $("#sort-menu");
+    var sortLabel = $("#sort-label");
+
+    /* Every control reads off the choices in force, whichever way they changed. */
+    function paint() {
+      $$("[data-filter]", filterBar || document).forEach(function (c) {
+        var value = c.getAttribute("data-filter");
+        value = value === "all" ? "" : value;
+        c.href = address({ category: value });
+        if (value === state.category) c.setAttribute("aria-current", "true");
+        else c.removeAttribute("aria-current");
+      });
+      $$("[data-sort]", sortMenu || document).forEach(function (c) {
+        if (c === grid) return;
+        var value = c.getAttribute("data-sort");
+        c.href = address({ sort: value });
+        if (value === state.sort) {
+          c.setAttribute("aria-current", "true");
+          if (sortLabel) sortLabel.textContent = c.textContent.trim();
+        } else c.removeAttribute("aria-current");
+      });
+      if (showAll) {
+        showAll.textContent = state.all ? "Show fewer" : "Show all";
+        showAll.href = address({ all: !state.all });
+        if (state.all) showAll.setAttribute("aria-current", "true");
+        else showAll.removeAttribute("aria-current");
+      }
+      if (showRest) showRest.href = address({ all: true });
+    }
 
     function afterRender(page) {
       var shown = $$(".u-thumb", grid).length;
+      var chip = filterBar && $('[data-filter][aria-current]', filterBar);
       if (countEl) {
-        countEl.textContent = activeLabel
-          ? "Showing " + shown + " — " + activeLabel
-          : "Showing " + shown + " of " + page.total;
+        countEl.textContent = "Showing " + shown + " of " + page.total +
+          (state.category && chip ? " in " + chip.textContent.trim() : "");
       }
       if (loadedEl) loadedEl.textContent = shown + " loaded";
       if (loadMore) {
         loadMore.hidden = !page.has_more;
-        var next = page.offset + page.items.length;
-        loadMore.setAttribute("data-next-offset", String(next));
-        var current = grid.getAttribute("data-category");
-        loadMore.href = "/archive?" + (current ? "category=" + current + "&" : "") + "offset=" + next;
+        loadMore.setAttribute("data-next-offset", String(shown));
+        loadMore.href = address({ offset: shown });
       }
+      if (showRest) {
+        showRest.hidden = !page.has_more;
+        showRest.textContent = "Show all " + page.total;
+      }
+      if (showAll) showAll.hidden = !state.all && !page.has_more;
       if (lightbox) lightbox.collect();
       if (reveal) reveal.observe(grid);
     }
 
-    /* Fresh pictures arrive one after another rather than all at once. */
+    /* Fresh pictures arrive one after another rather than all at once. Only
+       the first few: no screen shows more, and each one moving costs. */
     function arrive(from) {
-      $$(".u-thumb", grid).slice(from).forEach(function (el, i) {
+      $$(".u-thumb", grid).slice(from, from + 40).forEach(function (el, i) {
         el.style.setProperty("--i", String(Math.min(i, 12)));
-        el.classList.add("u-in");
+        el.classList.add("u-arrive");
       });
     }
 
-    function load(category, offset, append) {
+    /* Two quick taps can be answered out of order; only the last one counts. */
+    var latest = 0;
+
+    function load(offset) {
+      var mine = ++latest;
+      var limit = state.all ? null : (offset ? MORE : FIRST);
       setBusy(true);
-      var limit = append ? 12 : 13;
-      var request = STATIC
-        ? staticPage(category, offset, limit)
-        : fetch(apiUrl(category, offset, limit), { headers: { Accept: "application/json" } })
-            .then(function (r) {
-              if (!r.ok) throw new Error("HTTP " + r.status);
-              return r.json();
-            });
-      return request
+      return (STATIC ? staticPage : serverPage)(offset, limit)
         .then(function (page) {
-          if (!append) {
-            if (!page.items.length) { renderEmpty(category); afterRender(page); return; }
-            grid.innerHTML = page.items.map(tileMarkup).join("");
-            arrive(0);
-          } else {
-            var had = $$(".u-thumb", grid).length;
-            grid.insertAdjacentHTML("beforeend", page.items.map(tileMarkup).join(""));
-            arrive(had);
-          }
+          if (mine !== latest) return;
+          var markup = page.items.map(tileMarkup).join("");
+          if (offset) grid.insertAdjacentHTML("beforeend", markup);
+          else if (page.items.length) grid.innerHTML = markup;
+          else renderEmpty(state.category);
+          arrive(offset);
           afterRender(page);
         })
         .catch(function () {
           // Fall back to a full navigation rather than leaving a dead grid.
-          window.location.href = "/archive" + (category ? "?category=" + category : "");
+          if (mine === latest) window.location.href = address();
         })
-        .finally(function () { setBusy(false); });
+        .finally(function () { if (mine === latest) setBusy(false); });
     }
 
-    if (filterBar) {
-      on(filterBar, "click", function (e) {
-        var chip = e.target.closest("[data-filter]");
-        if (!chip || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        var value = chip.getAttribute("data-filter");
-        var category = value === "all" ? "" : value;
-        $$("[data-filter]", filterBar).forEach(function (c) {
-          if (c === chip) c.setAttribute("aria-current", "true");
-          else c.removeAttribute("aria-current");
-        });
-        grid.setAttribute("data-category", category);
-        try { history.pushState({ category: category }, "", chip.getAttribute("href")); } catch (err) { /* non-fatal */ }
-        activeLabel = category ? chip.textContent.trim() : null;
-        load(category, 0, false);
-      });
+    /* Change a choice: the address, the controls and the pictures follow. */
+    function choose(change, offset) {
+      Object.assign(state, change);
+      try { history.pushState({}, "", address()); } catch (err) { /* non-fatal */ }
+      paint();
+      return load(offset || 0);
     }
 
-    if (loadMore) {
-      on(loadMore, "click", function (e) {
+    function take(el, handler) {
+      if (!el) return;
+      on(el, "click", function (e) {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        var offset = parseInt(loadMore.getAttribute("data-next-offset"), 10) || 0;
-        loadMore.textContent = "Loading…";
-        load(grid.getAttribute("data-category"), offset, true).finally(function () {
-          loadMore.textContent = "Load more";
-        });
+        handler(e);
       });
     }
+
+    take(filterBar, function (e) {
+      var chip = e.target.closest("[data-filter]");
+      if (!chip) return;
+      e.preventDefault();
+      var value = chip.getAttribute("data-filter");
+      choose({ category: value === "all" ? "" : value });
+    });
+
+    take(sortMenu, function (e) {
+      var item = e.target.closest("[data-sort]");
+      if (!item) return;
+      e.preventDefault();
+      sortMenu.open = false;
+      $("summary", sortMenu).focus({ preventScroll: true });
+      if (item.getAttribute("data-sort") !== state.sort) choose({ sort: item.getAttribute("data-sort") });
+    });
+    if (sortMenu) {
+      on(document, "click", function (e) {
+        if (!sortMenu.contains(e.target)) sortMenu.open = false;
+      });
+      on(document, "keydown", function (e) {
+        if (e.key !== "Escape" || !sortMenu.open) return;
+        sortMenu.open = false;
+        $("summary", sortMenu).focus({ preventScroll: true });
+      });
+    }
+
+    /* The pictures already here stay put; the rest are added after them. */
+    function showEverything(e) {
+      e.preventDefault();
+      choose({ all: true }, $$(".u-thumb", grid).length);
+    }
+    take(showRest, showEverything);
+    take(showAll, function (e) {
+      if (!state.all) return showEverything(e);
+      e.preventDefault();
+      choose({ all: false });
+    });
+
+    take(loadMore, function (e) {
+      e.preventDefault();
+      loadMore.textContent = "Loading…";
+      load(parseInt(loadMore.getAttribute("data-next-offset"), 10) || 0).finally(function () {
+        loadMore.textContent = "Load more";
+      });
+    });
 
     on(window, "popstate", function () {
-      if (!$("#archive-grid")) return;
-      var params = new URLSearchParams(location.search);
-      var category = params.get("category") || "";
-      grid.setAttribute("data-category", category);
-      if (filterBar) {
-        $$("[data-filter]", filterBar).forEach(function (c) {
-          var match = (c.getAttribute("data-filter") === "all" ? "" : c.getAttribute("data-filter")) === category;
-          if (match) c.setAttribute("aria-current", "true");
-          else c.removeAttribute("aria-current");
-        });
-      }
-      load(category, 0, false);
+      if (location.pathname.replace(/\/$/, "") !== "/archive") return;
+      state = fromAddress();
+      paint();
+      load(0);
     });
+
+    /* A published file is the same whatever the address asks for. */
+    if (STATIC && /[?&](category|sort|show)=/.test(location.search)) {
+      state = fromAddress();
+      paint();
+      load(0);
+    }
   }
 
   /* -------------------------------------------------------- shoot type --- */

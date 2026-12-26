@@ -5,8 +5,10 @@ question differently.
 """
 from __future__ import annotations
 
+import colorsys
 import re
 import unicodedata
+from enum import Enum
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -18,6 +20,56 @@ from app.services import images
 
 MAX_PAGE_SIZE = 60
 DEFAULT_PAGE_SIZE = 13  # matches the archive's first screen in artboard 2c
+
+
+class PhotoSort(str, Enum):
+    """The ways the Pictures page can be ordered. The first is the default."""
+
+    album = "album"
+    newest = "newest"
+    oldest = "oldest"
+    name = "name"
+    colour = "colour"
+
+    @property
+    def label(self) -> str:
+        return {
+            "album": "Album order",
+            "newest": "Newest first",
+            "oldest": "Oldest first",
+            "name": "Name, A to Z",
+            "colour": "Colour",
+        }[self.value]
+
+
+# A picture with no date is neither new nor old, so it comes last both ways.
+_ORDER_BY = {
+    PhotoSort.album: (Photo.position.asc(), Photo.id.desc()),
+    PhotoSort.newest: (Photo.captured_at.desc().nulls_last(), Photo.id.desc()),
+    PhotoSort.oldest: (Photo.captured_at.asc().nulls_last(), Photo.id.asc()),
+}
+
+
+def _name_key(title: str) -> list:
+    """So that "Birds 10" follows "Birds 9" rather than "Birds 1"."""
+    return [
+        (0, int(part), "") if part.isdecimal() else (1, 0, part)
+        for part in re.split(r"(\d+)", title.casefold())
+        if part
+    ]
+
+
+def _colour_key(hex_colour: str) -> tuple:
+    """Round the colour wheel from red, dark to light; the greys come last."""
+    try:
+        r, g, b = (int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    except ValueError:
+        return (2, 0, 0.0)
+    hue, light, _ = colorsys.rgb_to_hls(r, g, b)
+    if max(r, g, b) - min(r, g, b) < 0.06:
+        return (1, 0, light)
+    # Red sits on both ends of the wheel. Half a step over keeps it together.
+    return (0, int((hue * 12 + 0.5) % 12), light)
 
 
 def slugify(value: str, *, max_length: int = 120) -> str:
@@ -61,10 +113,13 @@ def list_photos(
     series_id: int | None = None,
     search: str | None = None,
     offset: int = 0,
-    limit: int = DEFAULT_PAGE_SIZE,
+    limit: int | None = DEFAULT_PAGE_SIZE,
     include_unpublished: bool = False,
+    sort: PhotoSort = PhotoSort.album,
 ) -> PhotoPage:
-    limit = max(1, min(limit, MAX_PAGE_SIZE))
+    """One page of pictures, or with `limit=None` all of them from `offset` on."""
+    if limit is not None:
+        limit = max(1, min(limit, MAX_PAGE_SIZE))
     offset = max(0, offset)
 
     filters = []
@@ -83,19 +138,29 @@ def list_photos(
         )
 
     total = db.scalar(select(func.count()).select_from(Photo).where(*filters)) or 0
-    rows = db.scalars(
-        select(Photo).options(joinedload(Photo.series))
-        .where(*filters)
-        .order_by(Photo.position.asc(), Photo.id.desc())
-        .offset(offset)
-        .limit(limit)
-    ).all()
+    query = select(Photo).options(joinedload(Photo.series))
+    if sort in _ORDER_BY:
+        query = query.where(*filters).order_by(*_ORDER_BY[sort]).offset(offset)
+        rows = db.scalars(query.limit(limit) if limit is not None else query).all()
+    else:
+        # Orders a database cannot express: worked out from the two short
+        # columns they need, then only the pictures on this page are read.
+        keys = db.execute(
+            select(Photo.id, Photo.title, Photo.placeholder_color).where(*filters)
+        ).all()
+        if sort is PhotoSort.name:
+            keys.sort(key=lambda k: (_name_key(k.title), k.id))
+        else:
+            keys.sort(key=lambda k: (_colour_key(k.placeholder_color), k.id))
+        ids = [k.id for k in keys[offset : None if limit is None else offset + limit]]
+        found = {p.id: p for p in db.scalars(query.where(Photo.id.in_(ids)))}
+        rows = [found[i] for i in ids if i in found]
 
     return PhotoPage(
         items=[to_photo_out(p) for p in rows],
         total=total,
         offset=offset,
-        limit=limit,
+        limit=len(rows) if limit is None else limit,
         has_more=offset + len(rows) < total,
     )
 
